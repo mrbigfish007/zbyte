@@ -140,10 +140,11 @@
           <tr class="border-t">
             <td class="px-4 py-3">${u.name || '-'}</td>
             <td class="px-4 py-3">${u.email}</td>
-            <td class="px-4 py-3 capitalize">${u.tier || '-'}</td>
-            <td class="px-4 py-3">${u.membershipActive ? '<span class="text-green-600">Active</span>' : '<span class="text-gray-500">Pending</span>'}</td>
+            <td class="px-4 py-3">${u.phone || '-'}</td>
+            <td class="px-4 py-3 capitalize">${u.membership || 'free'}</td>
+            <td class="px-4 py-3">${u.paid ? '<span class="text-green-600">Active</span>' : '<span class="text-gray-500">Pending</span>'}</td>
             <td class="px-4 py-3">${naira(u.taskWallet)}</td>
-            <td class="px-4 py-3">${u.feePending ? '<span class="text-orange-600">Yes</span>' : 'No'}</td>
+            <td class="px-4 py-3">${naira(u.referralWallet)}</td>
           </tr>
         `).join('');
 
@@ -153,13 +154,14 @@
               <tr>
                 <th class="px-4 py-3 text-left">Name</th>
                 <th class="px-4 py-3 text-left">Email</th>
-                <th class="px-4 py-3 text-left">Tier</th>
+                <th class="px-4 py-3 text-left">Phone</th>
+                <th class="px-4 py-3 text-left">Membership</th>
                 <th class="px-4 py-3 text-left">Status</th>
                 <th class="px-4 py-3 text-left">Task Wallet</th>
-                <th class="px-4 py-3 text-left">Fee Pending</th>
+                <th class="px-4 py-3 text-left">Referral Wallet</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="6" class="p-5 text-center text-gray-500">No members</td></tr>'}</tbody>
+            <tbody>${rows || '<tr><td colspan="7" class="p-5 text-center text-gray-500">No members</td></tr>'}</tbody>
           </table>
         `;
       } catch (e) {
