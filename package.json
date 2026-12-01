@@ -1,13 +1,12 @@
 {
   "name": "zbyte-full",
   "version": "1.0.0",
-  "description": "Zbyte – Full-stack earning platform for Nigerians",
+  "description": "ZBYTE earning platform",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
+    "start": "node server.js"
   },
-  "engines": {
-    "node": ">=18"
+  "dependencies": {
+    "pg": "^8.11.0"
   }
 }
