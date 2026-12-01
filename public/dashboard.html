@@ -66,10 +66,24 @@
   <header>
     <div class="logo">ZBYTE</div>
     <div style="display:flex; align-items:center; gap:12px;">
+      <!-- Notification Bell -->
+      <div style="position:relative; cursor:pointer;" onclick="toggleNotifications()">
+        <span style="font-size:1.5rem;">🔔</span>
+        <span id="notifBadge" style="position:absolute; top:-6px; right:-8px; background:#ef4444; color:white; font-size:0.65rem; min-width:16px; height:16px; border-radius:50%; display:none; align-items:center; justify-content:center; font-weight:700;">0</span>
+      </div>
       <div class="avatar" id="avatar">U</div>
       <button class="logout" onclick="logout()">Logout</button>
     </div>
   </header>
+
+  <!-- Notification Panel -->
+  <div id="notifPanel" style="display:none; position:fixed; top:70px; right:16px; width:320px; max-width:90vw; background:#1e1b4b; border:1px solid rgba(124,58,237,0.4); border-radius:16px; padding:12px; z-index:1000; max-height:70vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.5);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <strong>Notifications</strong>
+      <span onclick="document.getElementById('notifPanel').style.display='none'; notifOpen=false;" style="cursor:pointer; font-size:1.2rem;">✕</span>
+    </div>
+    <div id="notifList">Loading...</div>
+  </div>
 
   <div class="container">
     <div id="home" class="section active">
@@ -401,6 +415,51 @@
       localStorage.clear();
       window.location.href = '/login.html';
     }
+
+    // Notifications
+    let notifOpen = false;
+
+    async function loadNotifications() {
+      try {
+        const res = await fetch('/api/notifications', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const notes = await res.json();
+        const badge = document.getElementById('notifBadge');
+        const unread = notes.filter(n => !n.read).length;
+        if (unread > 0) {
+          badge.style.display = 'flex';
+          badge.textContent = unread > 9 ? '9+' : unread;
+        } else {
+          badge.style.display = 'none';
+        }
+
+        const list = document.getElementById('notifList');
+        if (!notes.length) {
+          list.innerHTML = '<div style="color:#94a3b8; font-size:0.85rem; padding:10px;">No notifications yet</div>';
+          return;
+        }
+        list.innerHTML = notes.map(n => `
+          <div style="padding:10px; border-bottom:1px solid rgba(255,255,255,0.1); font-size:0.85rem;">
+            <div style="font-weight:600;">${n.title || 'Notification'}</div>
+            <div style="color:#c4b5fd; margin-top:2px;">${n.message}</div>
+            <div style="color:#64748b; font-size:0.7rem; margin-top:4px;">${n.created_at ? new Date(n.created_at).toLocaleString() : ''}</div>
+          </div>
+        `).join('');
+      } catch (e) {
+        document.getElementById('notifList').innerHTML = '<div style="color:#f87171;">Failed to load</div>';
+      }
+    }
+
+    function toggleNotifications() {
+      const panel = document.getElementById('notifPanel');
+      notifOpen = !notifOpen;
+      panel.style.display = notifOpen ? 'block' : 'none';
+      if (notifOpen) loadNotifications();
+    }
+
+    // Load on start
+    loadNotifications();
 
     loadUser();
     loadTasks();
