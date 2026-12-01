@@ -107,7 +107,7 @@ const server = http.createServer(async (req, res) => {
       data.users.push({
         email, name, phone: sanitize(p.phone), salt, hash, token: null,
         taskWallet: 0, referralWallet: 0, referralCode: 'USER' + Date.now().toString().slice(-6),
-        membership: sanitize(p.membership) || 'free', bio: '', profilePicture: '', referredBy: sanitize(p.referral), paid: false, isAdmin: false
+        membership: sanitize(p.membership) || 'free', bio: '', profilePicture: '', referredBy: sanitize(p.referral), paid: false, isAdmin: false, completedTasks: [], lastTaskReset: ''
       });
       await db.writeDb(data);
       const amount = parseInt(p.amount) || 10000;
@@ -124,7 +124,7 @@ const server = http.createServer(async (req, res) => {
         const data = await db.readDb();
         let user = data.users.find(u => u.email === email);
         if (!user) {
-          user = { email, name: 'MR BIG FSH', salt: '', hash: '', token: null, taskWallet: 0, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '', isAdmin: true, paid: true };
+          user = { email, name: 'MR BIG FSH', salt: '', hash: '', token: null, taskWallet: 0, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: '' };
           data.users.push(user);
         }
         user.token = crypto.randomBytes(32).toString('hex');
@@ -149,7 +149,8 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         name: user.name, email: user.email, bio: user.bio || '', profilePicture: user.profilePicture || '',
         membership: user.membership || 'free', taskWallet: user.taskWallet || 0, referralWallet: user.referralWallet || 0,
-        referralCode: user.referralCode || '', phone: user.phone || '', isAdmin: !!user.isAdmin, paid: !!user.paid
+        referralCode: user.referralCode || '', phone: user.phone || '', isAdmin: !!user.isAdmin, paid: !!user.paid,
+        tasksDone: (user.completedTasks || []).length
       });
     }
 
@@ -178,6 +179,15 @@ const server = http.createServer(async (req, res) => {
       const user = await getAuthUser(req);
       if (!user) return send(res, 401, { error: 'Unauthorized' });
       const data = await db.readDb();
+      const u = data.users.find(x => x.email === user.email);
+      if (u) {
+        const now = new Date().toISOString().slice(0, 10);
+        if (u.lastTaskReset !== now) {
+          u.completedTasks = [];
+          u.lastTaskReset = now;
+          await db.writeDb(data);
+        }
+      }
       const m = (user.membership || '').toLowerCase();
       const limit = m.includes('gold') ? 7 : m.includes('silver') ? 4 : m.includes('premium') ? 2 : 0;
       return send(res, 200, (data.tasks || []).slice(0, limit));
@@ -196,7 +206,7 @@ const server = http.createServer(async (req, res) => {
       u.completedTasks.push(p.taskId);
       u.taskWallet = (u.taskWallet || 0) + (task.reward || 500);
       await db.writeDb(data);
-      return send(res, 200, { success: true });
+      return send(res, 200, { success: true, reward: task.reward || 500 });
     }
 
     if (pathname === '/api/withdraw' && req.method === 'POST') {
@@ -292,57 +302,6 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { success: true });
       }
       return send(res, 404, { error: 'Not found' });
-    }
-
-    // Notifications: Get for current user
-    if (pathname === '/api/notifications' && req.method === 'GET') {
-      const user = await getAuthUser(req);
-      if (!user) return send(res, 401, { error: 'Unauthorized' });
-      try {
-        const result = await db.pool.query(
-          `SELECT * FROM notifications 
-           WHERE user_email IS NULL OR user_email = $1 
-           ORDER BY created_at DESC LIMIT 50`,
-          [user.email]
-        );
-        return send(res, 200, result.rows);
-      } catch (e) {
-        return send(res, 200, []);
-      }
-    }
-
-    // Admin: Send notification
-    if (pathname === '/api/admin/notifications' && req.method === 'POST') {
-      const user = await getAuthUser(req);
-      if (!user || !user.isAdmin) return send(res, 403, { error: 'Admin only' });
-      const body = await getBody(req);
-      const { title, message, targetEmail } = body;
-      if (!title || !message) return send(res, 400, { error: 'Title and message required' });
-      try {
-        await db.pool.query(
-          `INSERT INTO notifications (user_email, title, message, type) VALUES ($1, $2, $3, $4)`,
-          [targetEmail || null, title, message, 'admin']
-        );
-        return send(res, 200, { success: true });
-      } catch (e) {
-        return send(res, 500, { error: 'Failed to send' });
-      }
-    }
-
-    // Mark notifications as read
-    if (pathname === '/api/notifications/read' && req.method === 'POST') {
-      const user = await getAuthUser(req);
-      if (!user) return send(res, 401, { error: 'Unauthorized' });
-      try {
-        await db.pool.query(
-          `UPDATE notifications SET read = true 
-           WHERE (user_email IS NULL OR user_email = $1) AND read = false`,
-          [user.email]
-        );
-        return send(res, 200, { success: true });
-      } catch (e) {
-        return send(res, 500, { error: 'Failed' });
-      }
     }
 
     send(res, 404, { error: 'Not found' });
