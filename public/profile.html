@@ -81,16 +81,7 @@
     <div id="notifications" class="section">
       <div class="card">
         <h3 style="margin-bottom: 12px;">Notifications</h3>
-        <div id="notificationsList">
-          <div class="notification-item">
-            <div>Welcome to ZBYTE! Complete tasks and earn rewards.</div>
-            <div class="date">Today</div>
-          </div>
-          <div class="notification-item">
-            <div>Your membership is active. Start earning now!</div>
-            <div class="date">Today</div>
-          </div>
-        </div>
+        <div id="notificationsList">Loading...</div>
         <button class="secondary" onclick="showSection('main')">Back</button>
       </div>
     </div>
@@ -197,6 +188,42 @@
       localStorage.clear();
       window.location.href = '/login.html';
     }
+
+    async function loadProfileNotifications() {
+      try {
+        const res = await fetch('/api/notifications', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const notes = await res.json();
+        const list = document.getElementById('notificationsList');
+        if (!notes.length) {
+          list.innerHTML = '<div class="notification-item"><div>No notifications yet</div></div>';
+          return;
+        }
+        list.innerHTML = notes.map(n => `
+          <div class="notification-item">
+            <div style="font-weight:600;">${n.title || 'Notification'}</div>
+            <div>${n.message}</div>
+            <div class="date">${n.created_at ? new Date(n.created_at).toLocaleString() : ''}</div>
+          </div>
+        `).join('');
+
+        // Mark as read
+        fetch('/api/notifications/read', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token }
+        });
+      } catch (e) {
+        document.getElementById('notificationsList').innerHTML = '<div>Failed to load notifications</div>';
+      }
+    }
+
+    // Override showSection to load notifications
+    const originalShowSection = showSection;
+    showSection = function(id) {
+      originalShowSection(id);
+      if (id === 'notifications') loadProfileNotifications();
+    };
 
     loadUser();
   </script>
