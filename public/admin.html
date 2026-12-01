@@ -1,108 +1,239 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin – ZBYTE</title>
-<style>
-*{box-sizing:border-box}
-body{font-family:system-ui,sans-serif;background:#050510;color:#fff;padding:12px;margin:0}
-h1{font-size:1.4rem;margin:0 0 12px}
-h2{font-size:1.1rem;margin:16px 0 8px}
-button{background:#7c3aed;color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;margin:4px;font-size:.85rem}
-button.danger{background:#ef4444}
-button.secondary{background:#334155}
-button.small{padding:6px 10px;font-size:.75rem}
-.card{background:rgba(30,30,60,.7);border:1px solid #333;border-radius:10px;padding:12px;margin-bottom:10px}
-.card p{margin:4px 0;font-size:.85rem}
-.label{color:#a78bfa;font-weight:600}
-.paid-no{color:#f87171}
-.paid-yes{color:#22c55e}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin – Zbyte | MR BIG FSH</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { font-family: system-ui, -apple-system, sans-serif; }</style>
 </head>
-<body>
-<button class="danger" onclick="doLogout()">Logout</button>
-<h1>Admin Panel</h1>
-<div>
-<button class="secondary" id="autoBtn" onclick="doAuto()">Auto-Approve: OFF</button>
-<button class="danger" onclick="doFee()">Deduct ₦5,000 Fee</button>
-</div>
-<h2>Users</h2>
-<div id="users">Loading...</div>
-<h2>Withdrawals</h2>
-<div id="withdrawals">Loading...</div>
-<script>
-var token = localStorage.getItem('zbyte_token') || localStorage.getItem('token') || '';
-if (!token) window.location.href = '/login.html';
-var autoOn = false;
+<body class="bg-gray-100">
+  <header class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center">
+    <div>
+      <div class="text-xl font-bold">Zbyte Admin</div>
+      <div class="text-xs text-slate-400">Founder & CEO: MR BIG FSH (Orakwe Chinecherem Michael)</div>
+    </div>
+    <div class="flex gap-4 text-sm">
+      <a href="/" class="hover:underline">View site</a>
+      <button onclick="logout()" class="text-red-400 hover:underline">Logout</button>
+    </div>
+  </header>
 
-function doLogout() {
-  localStorage.clear();
-  window.location.href = '/login.html';
-}
+  <div id="loginGate" class="max-w-md mx-auto mt-16 bg-white rounded-2xl p-8 shadow">
+    <h1 class="text-2xl font-bold mb-2">Admin Login</h1>
+    <p class="text-sm text-gray-600 mb-6">Only the Founder/Admin account can access this panel.</p>
+    <input id="adminEmail" type="email" placeholder="Email" class="w-full border rounded-lg px-4 py-3 mb-3" value="admin@zbyte.com.ng" />
+    <input id="adminPass" type="password" placeholder="Password" class="w-full border rounded-lg px-4 py-3 mb-4" />
+    <button onclick="adminLogin()" class="w-full bg-slate-900 text-white py-3 rounded-lg font-semibold">Login as Admin</button>
+    <div id="adminErr" class="text-red-600 text-sm mt-3 hidden"></div>
+  </div>
 
-function loadUsers() {
-  fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(users) {
-      var el = document.getElementById('users');
-      if (!users || !users.length) { el.innerHTML = '<p>No users.</p>'; return; }
-      el.innerHTML = users.map(function(u) {
-        var del = (!u.paid && !u.isAdmin) ? '<button class="danger small" onclick="delUser(\'' + u.email + '\')">Delete</button>' : '';
-        var act = (!u.paid && !u.isAdmin) ? '<button class="small" onclick="activate(\'' + u.email + '\')">Activate</button>' : '';
-        return '<div class="card"><p><span class="label">Name:</span> ' + (u.name||'-') + '</p><p><span class="label">Email:</span> ' + (u.email||'-') + '</p><p><span class="label">Phone:</span> ' + (u.phone||'-') + '</p><p><span class="label">Membership:</span> ' + (u.membership||'free') + '</p><p><span class="label">Task Wallet:</span> ₦' + (u.taskWallet||0) + '</p><p><span class="label">Referral Wallet:</span> ₦' + (u.referralWallet||0) + '</p><p><span class="label">Paid:</span> <span class="' + (u.paid?'paid-yes':'paid-no') + '">' + (u.paid?'Yes':'No') + '</span></p>' + act + del + '</div>';
-      }).join('');
-    })
-    .catch(function() { document.getElementById('users').innerHTML = '<p style="color:#f87171">Error loading. Refresh page.</p>'; });
-}
+  <div id="adminContent" class="hidden max-w-6xl mx-auto p-6">
+    <h1 class="text-3xl font-bold mb-6">Admin Dashboard</h1>
+    
+    <div class="flex gap-3 mb-6">
+      <button onclick="runMonthlyFees()" class="bg-orange-500 text-white px-4 py-2 rounded-lg font-medium">Run Monthly Fees (₦5,000)</button>
+      <button onclick="loadAll()" class="bg-white border px-4 py-2 rounded-lg">Refresh</button>
+    </div>
 
-function loadWithdrawals() {
-  fetch('/api/admin/withdrawals', { headers: { 'Authorization': 'Bearer ' + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(list) {
-      var el = document.getElementById('withdrawals');
-      if (!list || !list.length) { el.innerHTML = '<p>No withdrawals.</p>'; return; }
-      el.innerHTML = list.map(function(w) {
-        return '<div class="card"><p><span class="label">User:</span> ' + (w.userId||'-') + '</p><p><span class="label">Amount:</span> ₦' + (w.amount||0) + '</p><p><span class="label">Bank:</span> ' + (w.bankName||'-') + '</p><p><span class="label">Account:</span> ' + (w.accountNumber||'-') + '</p><p><span class="label">Name:</span> ' + (w.accountName||'-') + '</p><p><span class="label">Status:</span> ' + (w.status||'pending') + '</p></div>';
-      }).join('');
-    })
-    .catch(function() { document.getElementById('withdrawals').innerHTML = '<p style="color:#f87171">Error.</p>'; });
-}
+    <!-- Send Notification Form -->
+    <div class="bg-white rounded-xl border p-6 mb-6">
+      <h2 class="text-xl font-bold mb-4">Send Notification to Users</h2>
+      <input id="notifTitle" placeholder="Notification Title" class="w-full border rounded-lg px-4 py-2 mb-3" />
+      <textarea id="notifMessage" placeholder="Message body" class="w-full border rounded-lg px-4 py-2 mb-3" rows="3"></textarea>
+      <select id="notifTarget" class="w-full border rounded-lg px-4 py-2 mb-4">
+        <option value="">All Users</option>
+      </select>
+      <button onclick="sendNotification()" class="bg-purple-600 text-white px-6 py-2 rounded-lg font-semibold">Send Notification</button>
+      <div id="sendStatus" class="mt-3 text-sm"></div>
+    </div>
 
-function delUser(email) {
-  if (!confirm('Delete?')) return;
-  fetch('/api/admin/delete-user', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ email: email }) })
-    .then(function() { loadUsers(); })
-    .catch(function() { alert('Error'); });
-}
+    <div class="bg-white rounded-xl border mb-6">
+      <div class="p-4 border-b font-semibold">Pending Withdrawals</div>
+      <div id="withdrawalsList"></div>
+    </div>
 
-function activate(email) {
-  if (!confirm('Activate this user and credit referrer?')) return;
-  fetch('/api/admin/activate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ email: email }) })
-    .then(function() { loadUsers(); })
-    .catch(function() { alert('Error'); });
-}
+    <div class="bg-white rounded-xl border">
+      <div class="p-4 border-b font-semibold">All Members</div>
+      <div id="usersTable" class="overflow-x-auto"></div>
+    </div>
+  </div>
 
-function doAuto() {
-  autoOn = !autoOn;
-  document.getElementById('autoBtn').textContent = 'Auto-Approve: ' + (autoOn ? 'ON' : 'OFF');
-  if (autoOn) {
-    fetch('/api/admin/auto-approve', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
-      .then(function() { alert('Done'); loadWithdrawals(); })
-      .catch(function() { alert('Error'); });
-  }
-}
+  <script>
+    let token = localStorage.getItem('zbyte_token');
+    let allUsers = [];
 
-function doFee() {
-  if (!confirm('Deduct ₦5,000 from active users?')) return;
-  fetch('/api/admin/deduct-fee', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(res) { alert('Deducted from ' + (res.count||0) + ' users'); loadUsers(); })
-    .catch(function() { alert('Error'); });
-}
+    function headers() {
+      return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+    }
 
-loadUsers();
-loadWithdrawals();
-</script>
+    function naira(n) {
+      return '₦' + Number(n || 0).toLocaleString('en-NG');
+    }
+
+    async function adminLogin() {
+      const identifier = document.getElementById('adminEmail').value.trim();
+      const password = document.getElementById('adminPass').value;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, password })
+      });
+      const data = await res.json();
+      if (!res.ok) return showErr(data.error || 'Login failed');
+      if (!data.user.isAdmin) return showErr('This account is not an admin.');
+      token = data.token;
+      localStorage.setItem('zbyte_token', token);
+      showAdmin();
+    }
+
+    function showErr(msg) {
+      const el = document.getElementById('adminErr');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function showAdmin() {
+      document.getElementById('loginGate').classList.add('hidden');
+      document.getElementById('adminContent').classList.remove('hidden');
+      loadAll();
+    }
+
+    async function loadAll() {
+      try {
+        const [usersRes, withdrawalsRes] = await Promise.all([
+          fetch('/api/admin/users', { headers: headers() }),
+          fetch('/api/admin/withdrawals', { headers: headers() })
+        ]);
+
+        if (usersRes.status === 401 || usersRes.status === 403) {
+          document.getElementById('loginGate').classList.remove('hidden');
+          document.getElementById('adminContent').classList.add('hidden');
+          return;
+        }
+
+        allUsers = await usersRes.json() || [];
+        const withdrawals = await withdrawalsRes.json() || [];
+
+        const pending = withdrawals.filter(w => w.status === 'pending');
+        document.getElementById('withdrawalsList').innerHTML = pending.length
+          ? pending.map(w => {
+              const user = allUsers.find(u => u.id === w.userId);
+              return `
+                <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="font-medium">\( {naira(w.amount)} <span class="text-xs text-gray-500">( \){w.walletType} wallet)</span></div>
+                    <div class="text-xs text-gray-500 mt-0.5">
+                      ${user ? user.name : 'Unknown'} • ${w.accountName} • ${w.bankName} • ${w.accountNumber}
+                    </div>
+                  </div>
+                  <div class="flex gap-2">
+                    <button onclick="updateWithdrawal('${w.id}', 'approved')" class="bg-green-600 text-white text-xs px-3 py-1 rounded">Approve</button>
+                    <button onclick="updateWithdrawal('${w.id}', 'rejected')" class="bg-red-600 text-white text-xs px-3 py-1 rounded">Reject</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : '<div class="p-5 text-gray-500">No pending withdrawals</div>';
+
+        const rows = allUsers.map(u => `
+          <tr class="border-t">
+            <td class="px-4 py-3">${u.name || '-'}</td>
+            <td class="px-4 py-3">${u.email}</td>
+            <td class="px-4 py-3 capitalize">${u.tier || '-'}</td>
+            <td class="px-4 py-3">${u.membershipActive ? '<span class="text-green-600">Active</span>' : '<span class="text-gray-500">Pending</span>'}</td>
+            <td class="px-4 py-3">${naira(u.taskWallet)}</td>
+            <td class="px-4 py-3">${u.feePending ? '<span class="text-orange-600">Yes</span>' : 'No'}</td>
+          </tr>
+        `).join('');
+
+        document.getElementById('usersTable').innerHTML = `
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-4 py-3 text-left">Name</th>
+                <th class="px-4 py-3 text-left">Email</th>
+                <th class="px-4 py-3 text-left">Tier</th>
+                <th class="px-4 py-3 text-left">Status</th>
+                <th class="px-4 py-3 text-left">Task Wallet</th>
+                <th class="px-4 py-3 text-left">Fee Pending</th>
+              </tr>
+            </thead>
+            <tbody>${rows || '<tr><td colspan="6" class="p-5 text-center text-gray-500">No members</td></tr>'}</tbody>
+          </table>
+        `;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function updateWithdrawal(id, status) {
+      if (!confirm(`Are you sure you want to ${status} this withdrawal?`)) return;
+      const res = await fetch('/api/admin/withdrawals/update', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ id, status })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('Updated successfully');
+        loadAll();
+      } else {
+        alert(data.error || 'Failed');
+      }
+    }
+
+    async function runMonthlyFees() {
+      if (!confirm('Deduct ₦5,000 monthly fee from all active members?')) return;
+      const res = await fetch('/api/admin/run-monthly-fees', {
+        method: 'POST',
+        headers: headers()
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Done! Processed: ${data.processed}, Pending: ${data.pending}`);
+        loadAll();
+      } else {
+        alert(data.error || 'Failed');
+      }
+    }
+
+    async function sendNotification() {
+      const title = document.getElementById('notifTitle').value.trim();
+      const message = document.getElementById('notifMessage').value.trim();
+      const target = document.getElementById('notifTarget').value || null;
+      if (!title || !message) return alert('Title and message are required');
+
+      const statusEl = document.getElementById('sendStatus');
+      statusEl.textContent = 'Sending...';
+      try {
+        const res = await fetch('/api/admin/notifications', {
+          method: 'POST',
+          headers: headers(),
+          body: JSON.stringify({ title, message, targetEmail: target })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          statusEl.textContent = '✅ Notification sent successfully!';
+          statusEl.style.color = 'green';
+          document.getElementById('notifTitle').value = '';
+          document.getElementById('notifMessage').value = '';
+        } else {
+          statusEl.textContent = '❌ ' + (data.error || 'Failed');
+          statusEl.style.color = 'red';
+        }
+      } catch (e) {
+        statusEl.textContent = '❌ Network error';
+        statusEl.style.color = 'red';
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('zbyte_token');
+      location.reload();
+    }
+
+    if (token) showAdmin();
+  </script>
 </body>
 </html>
