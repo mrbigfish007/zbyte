@@ -294,6 +294,41 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: 'Not found' });
     }
 
+    // Notifications: Get for current user
+    if (pathname === '/api/notifications' && req.method === 'GET') {
+      const user = await getAuthUser(req);
+      if (!user) return send(res, 401, { error: 'Unauthorized' });
+      try {
+        const result = await db.pool.query(
+          `SELECT * FROM notifications 
+           WHERE user_email IS NULL OR user_email = $1 
+           ORDER BY created_at DESC LIMIT 50`,
+          [user.email]
+        );
+        return send(res, 200, result.rows);
+      } catch (e) {
+        return send(res, 200, []);
+      }
+    }
+
+    // Admin: Send notification
+    if (pathname === '/api/admin/notifications' && req.method === 'POST') {
+      const user = await getAuthUser(req);
+      if (!user || !user.isAdmin) return send(res, 403, { error: 'Admin only' });
+      const body = await getBody(req);
+      const { title, message, targetEmail } = body;
+      if (!title || !message) return send(res, 400, { error: 'Title and message required' });
+      try {
+        await db.pool.query(
+          `INSERT INTO notifications (user_email, title, message, type) VALUES ($1, $2, $3, $4)`,
+          [targetEmail || null, title, message, 'admin']
+        );
+        return send(res, 200, { success: true });
+      } catch (e) {
+        return send(res, 500, { error: 'Failed to send' });
+      }
+    }
+
     send(res, 404, { error: 'Not found' });
   } catch (e) {
     console.error(e);
