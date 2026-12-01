@@ -455,7 +455,17 @@
       const panel = document.getElementById('notifPanel');
       notifOpen = !notifOpen;
       panel.style.display = notifOpen ? 'block' : 'none';
-      if (notifOpen) loadNotifications();
+      if (notifOpen) {
+        loadNotifications();
+        // Mark as read
+        fetch('/api/notifications/read', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token }
+        }).then(() => {
+          // Refresh badge after short delay
+          setTimeout(loadNotifications, 500);
+        });
+      }
     }
 
     // Load on start
