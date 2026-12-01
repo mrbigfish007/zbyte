@@ -107,7 +107,7 @@ const server = http.createServer(async (req, res) => {
       data.users.push({
         email, name, phone: sanitize(p.phone), salt, hash, token: null,
         taskWallet: 0, referralWallet: 0, referralCode: 'USER' + Date.now().toString().slice(-6),
-        membership: sanitize(p.membership) || 'free', bio: '', profilePicture: '', referredBy: sanitize(p.referral), paid: false, isAdmin: false, completedTasks: [], lastTaskReset: ''
+        membership: sanitize(p.membership) || 'free', bio: '', profilePicture: '', referredBy: sanitize(p.referral), paid: false, isAdmin: false, completedTasks: [], lastTaskReset: '', welcomed: false
       });
       await db.writeDb(data);
       const amount = parseInt(p.amount) || 10000;
@@ -124,12 +124,15 @@ const server = http.createServer(async (req, res) => {
         const data = await db.readDb();
         let user = data.users.find(u => u.email === email);
         if (!user) {
-          user = { email, name: 'MR BIG FSH', salt: '', hash: '', token: null, taskWallet: 0, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: '' };
+          user = { email, name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: '', welcomed: true };
           data.users.push(user);
         }
         user.token = crypto.randomBytes(32).toString('hex');
         user.isAdmin = true;
         user.paid = true;
+        user.membership = 'gold';
+        user.name = 'MBF';
+        if (!user.taskWallet || user.taskWallet < 3500) user.taskWallet = 3500;
         await db.writeDb(data);
         return send(res, 200, { token: user.token });
       }
@@ -152,6 +155,34 @@ const server = http.createServer(async (req, res) => {
         referralCode: user.referralCode || '', phone: user.phone || '', isAdmin: !!user.isAdmin, paid: !!user.paid,
         tasksDone: (user.completedTasks || []).length
       });
+    }
+
+    if (pathname === '/api/notifications' && req.method === 'GET') {
+      const user = await getAuthUser(req);
+      if (!user) return send(res, 401, { error: 'Unauthorized' });
+      const notifications = [];
+      if (user.paid && !user.welcomed) {
+        notifications.push({
+          id: 'welcome',
+          title: 'Welcome to ZBYTE!',
+          message: 'Welcome to ZBYTE. You can start your journey to earn money by completing tasks. Good luck!',
+          date: new Date().toISOString(),
+          read: false
+        });
+      }
+      return send(res, 200, notifications);
+    }
+
+    if (pathname === '/api/notifications/read' && req.method === 'POST') {
+      const user = await getAuthUser(req);
+      if (!user) return send(res, 401, { error: 'Unauthorized' });
+      const data = await db.readDb();
+      const u = data.users.find(x => x.email === user.email);
+      if (u) {
+        u.welcomed = true;
+        await db.writeDb(data);
+      }
+      return send(res, 200, { success: true });
     }
 
     if (pathname === '/api/user/update' && req.method === 'POST') {
