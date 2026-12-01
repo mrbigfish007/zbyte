@@ -329,6 +329,22 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // Mark notifications as read
+    if (pathname === '/api/notifications/read' && req.method === 'POST') {
+      const user = await getAuthUser(req);
+      if (!user) return send(res, 401, { error: 'Unauthorized' });
+      try {
+        await db.pool.query(
+          `UPDATE notifications SET read = true 
+           WHERE (user_email IS NULL OR user_email = $1) AND read = false`,
+          [user.email]
+        );
+        return send(res, 200, { success: true });
+      } catch (e) {
+        return send(res, 500, { error: 'Failed' });
+      }
+    }
+
     send(res, 404, { error: 'Not found' });
   } catch (e) {
     console.error(e);
