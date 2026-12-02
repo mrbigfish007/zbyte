@@ -226,6 +226,21 @@
     var currentUser = null;
 
     function loadUser() {
+      var savedName = localStorage.getItem('userName');
+      var savedMembership = localStorage.getItem('userMembership');
+      if (savedName) {
+        document.getElementById('greeting').innerHTML = 'Hello, <span>' + savedName + '</span> ✨';
+        document.getElementById('avatar').textContent = savedName.charAt(0).toUpperCase();
+      }
+      if (savedMembership) {
+        var badge = document.getElementById('membershipBadge');
+        badge.className = 'membership-badge ' + savedMembership;
+        if (savedMembership === 'gold') badge.innerHTML = '👑 Gold Membership';
+        else if (savedMembership === 'silver') badge.innerHTML = '🥈 Silver Membership';
+        else if (savedMembership === 'premium') badge.innerHTML = '⭐ Premium Membership';
+        else badge.innerHTML = '⭐ Free';
+      }
+      
       var token = localStorage.getItem('token');
       if (!token) {
         window.location.href = '/login.html';
@@ -244,8 +259,6 @@
             } catch (e) {
               console.log('Parse error');
             }
-          } else {
-            console.log('Auth status:', xhr.status);
           }
         }
       };
@@ -256,6 +269,8 @@
       if (!currentUser) return;
       document.getElementById('greeting').innerHTML = 'Hello, <span>' + (currentUser.name || 'User') + '</span> ✨';
       document.getElementById('avatar').textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
+      localStorage.setItem('userName', currentUser.name || 'User');
+      localStorage.setItem('userMembership', currentUser.membership || 'free');
       
       var membership = (currentUser.membership || 'free').toLowerCase();
       var badge = document.getElementById('membershipBadge');
@@ -442,6 +457,7 @@
           if (xhr.status === 200) {
             document.getElementById('profileMsg').className = 'success';
             document.getElementById('profileMsg').textContent = 'Saved!';
+            localStorage.setItem('userName', data.name);
             loadUser();
           } else {
             document.getElementById('profileMsg').className = 'error';
@@ -454,6 +470,8 @@
 
     function logout() {
       localStorage.removeItem('token');
+      localStorage.removeItem('userName');
+      localStorage.removeItem('userMembership');
       window.location.href = '/login.html';
     }
 
