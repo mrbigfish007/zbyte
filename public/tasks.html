@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZBYTE Tasks</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: white; min-height: 100vh; padding-bottom: 70px; }
+    .header { padding: 15px 20px; background: #0f0f1a; }
+    .logo { font-size: 22px; font-weight: bold; color: #6c5ce7; }
+    .container { padding: 15px 20px; max-width: 600px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 8px; }
+    .subtitle { color: #888; margin-bottom: 20px; font-size: 14px; }
+    .task-item { background: #1a1a2e; padding: 14px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #2d2d44; }
+    .task-info h4 { font-size: 14px; margin-bottom: 3px; }
+    .task-info p { font-size: 12px; color: #888; }
+    .task-reward { color: #2ecc71; font-weight: 600; font-size: 13px; }
+    .task-btn { background: #6c5ce7; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .task-btn:disabled { background: #2d2d44; color: #666; }
+    .task-btn.done { background: #2ecc71; }
+    .error { color: #e74c3c; font-size: 13px; margin-top: 10px; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a2e; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #2d2d44; }
+    .nav a { color: #666; text-decoration: none; text-align: center; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; }
+    .nav a.active { color: #6c5ce7; }
+    .nav a span { font-size: 20px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">ZBYTE</div>
+  </div>
+  <div class="container">
+    <h1>Complete Tasks</h1>
+    <p class="subtitle">Complete tasks. Earn rewards. Level up.</p>
+    <div id="tasksList"></div>
+    <p id="tasksError" class="error"></p>
+  </div>
+  <div class="nav">
+    <a href="/dashboard.html"><span>🏠</span>Home</a>
+    <a href="/tasks.html" class="active"><span>📋</span>Tasks</a>
+    <a href="/wallet.html"><span>💰</span>Wallet</a>
+    <a href="/profile.html"><span>👤</span>Profile</a>
+  </div>
+  <script>
+    function loadTasks() {
+      var token = localStorage.getItem('token');
+      if (!token) { window.location.href = '/login.html'; return; }
+      document.getElementById('tasksError').textContent = 'Loading...';
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/tasks', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          document.getElementById('tasksError').textContent = '';
+          if (xhr.status === 200) {
+            try {
+              var tasks = JSON.parse(xhr.responseText);
+              var html = tasks.length === 0 ? '<p style="color:#888;">No tasks available</p>' : '';
+              for (var i = 0; i < tasks.length; i++) {
+                var t = tasks[i];
+                html += '<div class="task-item"><div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div><button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button></div>';
+              }
+              document.getElementById('tasksList').innerHTML = html;
+            } catch (e) {
+              document.getElementById('tasksError').textContent = 'Could not load tasks';
+            }
+          } else {
+            document.getElementById('tasksError').textContent = 'Could not load tasks';
+          }
+        }
+      };
+      xhr.send();
+    }
+    function completeTask(taskId, btn) {
+      var token = localStorage.getItem('token');
+      btn.disabled = true;
+      btn.textContent = 'Working...';
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/tasks/complete', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            if (xhr.status === 200) {
+              btn.textContent = 'Done ✓';
+              btn.className = 'task-btn done';
+              alert('Task completed! +₦' + (data.reward || 500));
+            } else {
+              btn.disabled = false;
+              btn.textContent = 'Done';
+              alert(data.error || 'Failed');
+            }
+          } catch (e) {
+            btn.disabled = false;
+            btn.textContent = 'Done';
+          }
+        }
+      };
+      xhr.send(JSON.stringify({ taskId: taskId }));
+    }
+    loadTasks();
+  </script>
+</body>
+</html>
