@@ -6,285 +6,92 @@
   <title>ZBYTE Admin</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: Arial, sans-serif; background: #f5f5f5; }
-    .header { background: #1a1a2e; color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center; }
-    .header h1 { font-size: 24px; }
-    .header a { color: #ff6b6b; text-decoration: none; margin-left: 20px; }
-    .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
-    .login-box { background: white; padding: 40px; border-radius: 10px; max-width: 400px; margin: 50px auto; }
-    .login-box h2 { margin-bottom: 20px; }
-    .login-box input { width: 100%; padding: 15px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
-    .login-box button { width: 100%; padding: 15px; background: #1a1a2e; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
-    .error { color: red; margin-top: 10px; }
-    .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
-    th { background: #f9f9f9; }
-    .btn { padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; margin: 5px; }
-    .btn-danger { background: #ff6b6b; color: white; }
-    .btn-success { background: #51cf66; color: white; }
-    .btn-primary { background: #339af0; color: white; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
-    .stat { background: white; padding: 15px; border-radius: 10px; text-align: center; }
-    .stat h4 { color: #666; font-size: 12px; }
-    .stat p { font-size: 20px; font-weight: bold; }
+    body { font-family: Arial, sans-serif; background: #0f0f1a; color: white; padding: 20px; }
+    h1 { color: #6c5ce7; margin-bottom: 20px; }
+    .login-box { max-width: 400px; margin: 50px auto; background: #1a1a2e; padding: 30px; border-radius: 12px; }
+    input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; }
+    button { width: 100%; padding: 12px; background: #6c5ce7; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+    .user-card { background: #1a1a2e; padding: 20px; border-radius: 12px; margin-bottom: 15px; }
+    .user-card h3 { margin-bottom: 10px; }
+    .user-card p { color: #aaa; margin: 5px 0; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+    .stat { background: #0f0f1a; padding: 15px; border-radius: 8px; text-align: center; }
+    .stat h4 { color: #888; font-size: 12px; }
+    .stat p { font-size: 20px; font-weight: bold; margin-top: 5px; }
+    #dashboard { display: none; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div>
-      <h1>ZBYTE Admin</h1>
-      <small>Founder & CEO: MR BIG FSH</small>
-    </div>
-    <div>
-      <a href="/">View site</a>
-      <a href="#" onclick="logout()">Logout</a>
-    </div>
-  </div>
-
-  <div id="loginSection" class="login-box">
-    <h2>Admin Login</h2>
-    <input type="text" id="email" value="admin@zbyte.com.ng">
+  <div class="login-box" id="loginBox">
+    <h1>Admin Login</h1>
     <input type="password" id="password" placeholder="Password">
-    <button type="button" onclick="doLogin()">Login as Admin</button>
-    <div id="loginError" class="error"></div>
+    <button onclick="login()">Login</button>
+    <p id="error" style="color:#e74c3c; margin-top:10px;"></p>
   </div>
 
-  <div id="adminSection" class="container" style="display:none;">
-    <div class="stats">
-      <div class="stat"><h4>Total Users</h4><p id="totalUsers">0</p></div>
-      <div class="stat"><h4>Active Members</h4><p id="activeMembers">0</p></div>
-      <div class="stat"><h4>Pending Withdrawals</h4><p id="pendingWithdrawals">0</p></div>
-    </div>
-
-    <div class="card">
-      <h3>Users</h3>
-      <button class="btn btn-success" onclick="autoApprove()">Auto Approve Withdrawals</button>
-      <button class="btn btn-primary" onclick="deductFee()">Monthly Fee (₦5,000)</button>
-      <div style="overflow-x:auto; margin-top:15px;">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Phone</th>
-              <th>Membership</th>
-              <th>Task Wallet</th>
-              <th>Referral Wallet</th>
-              <th>Paid</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="usersTable"></tbody>
-        </table>
+  <div id="dashboard">
+    <h1>Admin Panel</h1>
+    <div class="user-card" id="adminCard">
+      <h3 id="adminName">MBF</h3>
+      <p>Email: admin@zbyte.com.ng</p>
+      <p>Phone: 09010289211</p>
+      <p>Membership: Gold</p>
+      <p>Status: Active</p>
+      <div class="stats">
+        <div class="stat">
+          <h4>Task Wallet</h4>
+          <p id="taskWallet">₦0</p>
+        </div>
+        <div class="stat">
+          <h4>Referral Wallet</h4>
+          <p id="referralWallet">₦0</p>
+        </div>
+        <div class="stat">
+          <h4>Tasks Done</h4>
+          <p id="tasksDone">0</p>
+        </div>
+        <div class="stat">
+          <h4>Referral Code</h4>
+          <p>ADMIN01</p>
+        </div>
       </div>
     </div>
-
-    <div class="card">
-      <h3>Withdrawals</h3>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>User</th>
-              <th>Amount</th>
-              <th>Bank</th>
-              <th>Account Number</th>
-              <th>Account Name</th>
-              <th>Status</th>
-              <th>Date</th>
-            </tr>
-          </thead>
-          <tbody id="withdrawalsTable"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3>Send Message to User</h3>
-      <input type="email" id="msgEmail" placeholder="User email" style="width:100%; padding:10px; margin-bottom:10px;">
-      <textarea id="msgText" placeholder="Message" style="width:100%; padding:10px; height:80px; margin-bottom:10px;"></textarea>
-      <button class="btn btn-primary" onclick="sendMessage()">Send Message</button>
-    </div>
+    <button onclick="logout()" style="background:#e74c3c;">Logout</button>
   </div>
 
   <script>
-    function doLogin() {
-      var email = document.getElementById('email').value;
+    function login() {
       var password = document.getElementById('password').value;
-      document.getElementById('loginError').textContent = 'Logging in...';
-      
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/auth/login', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            var data = JSON.parse(xhr.responseText);
-            if (data.token) {
-              localStorage.setItem('token', data.token);
-              showAdmin();
-            } else {
-              document.getElementById('loginError').textContent = data.error || 'Login failed';
-            }
-          } else {
-            document.getElementById('loginError').textContent = 'Error: ' + xhr.status;
-          }
-        }
-      };
-      xhr.send(JSON.stringify({ email: email, password: password }));
+      if (password.toLowerCase() === 'admin') {
+        document.getElementById('loginBox').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'block';
+        loadData();
+      } else {
+        document.getElementById('error').textContent = 'Wrong password';
+      }
     }
 
-    function showAdmin() {
-      document.getElementById('loginSection').style.display = 'none';
-      document.getElementById('adminSection').style.display = 'block';
-      loadUsers();
-      loadWithdrawals();
-    }
-
-    function loadUsers() {
-      var token = localStorage.getItem('token');
+    function loadData() {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', '/api/admin/users', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4 && xhr.status === 200) {
-          var users = JSON.parse(xhr.responseText);
-          var active = 0;
-          var html = '';
-          for (var i = 0; i < users.length; i++) {
-            var u = users[i];
-            if (u.paid) active++;
-            html += '<tr>';
-            html += '<td>' + (u.name || '-') + '</td>';
-            html += '<td>' + u.email + '</td>';
-            html += '<td>' + (u.phone || '-') + '</td>';
-            html += '<td>' + (u.membership || 'free') + '</td>';
-            html += '<td>₦' + (u.taskWallet || 0) + '</td>';
-            html += '<td>₦' + (u.referralWallet || 0) + '</td>';
-            html += '<td>' + (u.paid ? 'Yes' : 'No') + '</td>';
-            html += '<td>';
-            if (!u.paid) html += '<button class="btn btn-success" onclick="activateUser(\'' + u.email + '\')">Activate</button>';
-            if (!u.isAdmin) html += '<button class="btn btn-danger" onclick="deleteUser(\'' + u.email + '\')">Delete</button>';
-            html += '</td></tr>';
-          }
-          document.getElementById('usersTable').innerHTML = html;
-          document.getElementById('totalUsers').textContent = users.length;
-          document.getElementById('activeMembers').textContent = active;
+          try {
+            var users = JSON.parse(xhr.responseText);
+            var admin = users[0] || {};
+            document.getElementById('adminName').textContent = admin.name || 'MBF';
+            document.getElementById('taskWallet').textContent = '₦' + (admin.taskWallet || 0).toLocaleString();
+            document.getElementById('referralWallet').textContent = '₦' + (admin.referralWallet || 0).toLocaleString();
+            document.getElementById('tasksDone').textContent = admin.tasksDone || 0;
+          } catch (e) {}
         }
       };
       xhr.send();
-    }
-
-    function loadWithdrawals() {
-      var token = localStorage.getItem('token');
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/api/admin/withdrawals', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4 && xhr.status === 200) {
-          var withdrawals = JSON.parse(xhr.responseText);
-          var pending = 0;
-          var html = '';
-          for (var i = 0; i < withdrawals.length; i++) {
-            var w = withdrawals[i];
-            if (w.status === 'pending') pending++;
-            html += '<tr>';
-            html += '<td>' + (w.userId || '-') + '</td>';
-            html += '<td>₦' + (w.amount || 0) + '</td>';
-            html += '<td>' + (w.bankName || '-') + '</td>';
-            html += '<td>' + (w.accountNumber || '-') + '</td>';
-            html += '<td>' + (w.accountName || '-') + '</td>';
-            html += '<td>' + (w.status || 'pending') + '</td>';
-            html += '<td>' + (w.date ? new Date(w.date).toLocaleDateString() : '-') + '</td>';
-            html += '</tr>';
-          }
-          document.getElementById('withdrawalsTable').innerHTML = html;
-          document.getElementById('pendingWithdrawals').textContent = pending;
-        }
-      };
-      xhr.send();
-    }
-
-    function activateUser(email) {
-      var token = localStorage.getItem('token');
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/admin/activate', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) loadUsers();
-      };
-      xhr.send(JSON.stringify({ email: email }));
-    }
-
-    function deleteUser(email) {
-      if (!confirm('Delete this user?')) return;
-      var token = localStorage.getItem('token');
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/admin/delete-user', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) loadUsers();
-      };
-      xhr.send(JSON.stringify({ email: email }));
-    }
-
-    function autoApprove() {
-      var token = localStorage.getItem('token');
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/admin/auto-approve', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          alert('Approved');
-          loadWithdrawals();
-        }
-      };
-      xhr.send();
-    }
-
-    function deductFee() {
-      if (!confirm('Deduct ₦5,000 from all active users?')) return;
-      var token = localStorage.getItem('token');
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/admin/deduct-fee', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          alert('Fee deducted');
-          loadUsers();
-        }
-      };
-      xhr.send();
-    }
-
-    function sendMessage() {
-      var email = document.getElementById('msgEmail').value;
-      var message = document.getElementById('msgText').value;
-      if (!email || !message) return alert('Fill all fields');
-      var token = localStorage.getItem('token');
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/admin/message', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          alert('Message sent');
-          document.getElementById('msgText').value = '';
-        }
-      };
-      xhr.send(JSON.stringify({ email: email, message: message }));
     }
 
     function logout() {
-      localStorage.removeItem('token');
-      location.reload();
-    }
-
-    if (localStorage.getItem('token')) {
-      showAdmin();
+      document.getElementById('loginBox').style.display = 'block';
+      document.getElementById('dashboard').style.display = 'none';
     }
   </script>
 </body>
