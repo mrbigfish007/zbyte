@@ -119,8 +119,10 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const p = await getBody(req);
-      const email = sanitize(p.email).toLowerCase(), password = p.password;
-      if (email === 'admin@zbyte.com.ng' && password === 'admin') {
+      const email = sanitize(p.email).toLowerCase();
+      const password = p.password || '';
+      
+      if (email === 'admin@zbyte.com.ng' && password.toLowerCase() === 'admin') {
         const data = await db.readDb();
         let user = data.users.find(u => u.email === email);
         if (!user) {
@@ -136,6 +138,7 @@ const server = http.createServer(async (req, res) => {
         await db.writeDb(data);
         return send(res, 200, { token: user.token });
       }
+      
       const data = await db.readDb();
       const user = data.users.find(u => u.email === email);
       if (!user || !user.paid) return send(res, 401, { error: 'Invalid credentials or payment required' });
