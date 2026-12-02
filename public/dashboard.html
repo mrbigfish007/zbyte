@@ -238,11 +238,14 @@
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
           if (xhr.status === 200) {
-            currentUser = JSON.parse(xhr.responseText);
-            updateUI();
+            try {
+              currentUser = JSON.parse(xhr.responseText);
+              updateUI();
+            } catch (e) {
+              console.log('Parse error');
+            }
           } else {
-            localStorage.removeItem('token');
-            window.location.href = '/login.html';
+            console.log('Auth status:', xhr.status);
           }
         }
       };
@@ -289,16 +292,20 @@
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
           if (xhr.status === 200) {
-            var tasks = JSON.parse(xhr.responseText);
-            var html = '';
-            for (var i = 0; i < tasks.length; i++) {
-              var t = tasks[i];
-              html += '<div class="task-item">';
-              html += '<div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div>';
-              html += '<button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button>';
-              html += '</div>';
+            try {
+              var tasks = JSON.parse(xhr.responseText);
+              var html = '';
+              for (var i = 0; i < tasks.length; i++) {
+                var t = tasks[i];
+                html += '<div class="task-item">';
+                html += '<div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div>';
+                html += '<button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button>';
+                html += '</div>';
+              }
+              document.getElementById('tasksList').innerHTML = html || '<p style="color:#888;">No tasks available</p>';
+            } catch (e) {
+              document.getElementById('tasksError').textContent = 'Could not load tasks';
             }
-            document.getElementById('tasksList').innerHTML = html || '<p style="color:#888;">No tasks available</p>';
           } else {
             document.getElementById('tasksError').textContent = 'Could not load tasks';
           }
@@ -317,16 +324,22 @@
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
-          var data = JSON.parse(xhr.responseText);
-          if (xhr.status === 200) {
-            btn.textContent = 'Done ✓';
-            btn.className = 'task-btn done';
-            alert('Task completed! +₦' + (data.reward || 500));
-            loadUser();
-          } else {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            if (xhr.status === 200) {
+              btn.textContent = 'Done ✓';
+              btn.className = 'task-btn done';
+              alert('Task completed! +₦' + (data.reward || 500));
+              loadUser();
+            } else {
+              btn.disabled = false;
+              btn.textContent = 'Done';
+              alert(data.error || 'Failed');
+            }
+          } catch (e) {
             btn.disabled = false;
             btn.textContent = 'Done';
-            alert(data.error || 'Failed');
+            alert('Error');
           }
         }
       };
@@ -341,22 +354,25 @@
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
           if (xhr.status === 200) {
-            var notifs = JSON.parse(xhr.responseText);
-            var html = '';
-            if (notifs.length === 0) {
-              html = '<p style="color:#888;">No notifications</p>';
-            } else {
-              for (var i = 0; i < notifs.length; i++) {
-                var n = notifs[i];
-                html += '<div class="notification-item"><h4>' + n.title + '</h4><p>' + n.message + '</p><small>' + new Date(n.date).toLocaleDateString() + '</small></div>';
+            try {
+              var notifs = JSON.parse(xhr.responseText);
+              var html = '';
+              if (notifs.length === 0) {
+                html = '<p style="color:#888;">No notifications</p>';
+              } else {
+                for (var i = 0; i < notifs.length; i++) {
+                  var n = notifs[i];
+                  html += '<div class="notification-item"><h4>' + n.title + '</h4><p>' + n.message + '</p><small>' + new Date(n.date).toLocaleDateString() + '</small></div>';
+                }
               }
+              document.getElementById('notifList').innerHTML = html;
+            } catch (e) {
+              document.getElementById('notifList').innerHTML = '<p style="color:#888;">No notifications</p>';
             }
-            document.getElementById('notifList').innerHTML = html;
-            document.getElementById('notifModal').className = 'modal show';
           } else {
             document.getElementById('notifList').innerHTML = '<p class="error">Failed to load</p>';
-            document.getElementById('notifModal').className = 'modal show';
           }
+          document.getElementById('notifModal').className = 'modal show';
         }
       };
       xhr.send();
@@ -391,14 +407,19 @@
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
-          var res = JSON.parse(xhr.responseText);
-          if (xhr.status === 200) {
-            document.getElementById('withdrawMsg').className = 'success';
-            document.getElementById('withdrawMsg').textContent = 'Withdrawal submitted!';
-            loadUser();
-          } else {
+          try {
+            var res = JSON.parse(xhr.responseText);
+            if (xhr.status === 200) {
+              document.getElementById('withdrawMsg').className = 'success';
+              document.getElementById('withdrawMsg').textContent = 'Withdrawal submitted!';
+              loadUser();
+            } else {
+              document.getElementById('withdrawMsg').className = 'error';
+              document.getElementById('withdrawMsg').textContent = res.error || 'Failed';
+            }
+          } catch (e) {
             document.getElementById('withdrawMsg').className = 'error';
-            document.getElementById('withdrawMsg').textContent = res.error || 'Failed';
+            document.getElementById('withdrawMsg').textContent = 'Error';
           }
         }
       };
