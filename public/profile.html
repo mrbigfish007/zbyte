@@ -11,25 +11,12 @@
     .avatar { width: 80px; height: 80px; background: #6c5ce7; border-radius: 50%; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: bold; }
     .name { font-size: 22px; font-weight: bold; }
     .container { padding: 20px; max-width: 500px; margin: 0 auto; }
-    .menu-card { background: #1a1a2e; border-radius: 12px; margin-bottom: 15px; overflow: hidden; }
+    .menu-card { background: #1a1a2e; border-radius: 12px; margin-bottom: 15px; }
     .menu-item { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2d2d44; cursor: pointer; }
     .menu-item:last-child { border-bottom: none; }
-    .menu-item span { font-size: 16px; }
-    .section { display: none; background: #1a1a2e; padding: 20px; border-radius: 12px; margin-bottom: 15px; }
-    .section.show { display: block; }
-    .section h3 { margin-bottom: 15px; }
-    .form-group { margin-bottom: 15px; }
-    .form-group label { display: block; margin-bottom: 5px; font-size: 14px; color: #aaa; }
-    .form-group input, .form-group textarea { width: 100%; padding: 12px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; font-size: 15px; }
-    .form-group textarea { height: 80px; resize: none; }
-    .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px; }
-    .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; }
-    .btn-secondary { background: #2d2d44; color: white; }
-    .error { color: #e74c3c; font-size: 13px; margin-top: 10px; }
-    .success { color: #2ecc71; font-size: 13px; margin-top: 10px; }
-    .notification-item { background: #0f0f1a; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
-    .notification-item h4 { font-size: 14px; margin-bottom: 4px; }
-    .notification-item p { font-size: 13px; color: #aaa; }
+    .info-card { background: #1a1a2e; padding: 20px; border-radius: 12px; margin-bottom: 15px; }
+    .info-card p { margin: 8px 0; color: #aaa; }
+    .info-card strong { color: white; }
     .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a2e; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #2d2d44; }
     .nav a { color: #666; text-decoration: none; text-align: center; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; }
     .nav a.active { color: #6c5ce7; }
@@ -38,16 +25,20 @@
 </head>
 <body>
   <div class="header">
-    <div class="avatar" id="avatar">U</div>
-    <div class="name" id="userName">User</div>
+    <div class="avatar" id="avatar">M</div>
+    <div class="name" id="userName">MBF</div>
   </div>
   <div class="container">
+    <div class="info-card">
+      <p>Email: <strong>admin@zbyte.com.ng</strong></p>
+      <p>Phone: <strong id="phone">09010289211</strong></p>
+      <p>Membership: <strong>Gold</strong></p>
+      <p>Task Wallet: <strong id="taskWallet">₦0</strong></p>
+      <p>Referral Wallet: <strong id="referralWallet">₦0</strong></p>
+      <p>Tasks Done: <strong id="tasksDone">0</strong></p>
+    </div>
     <div class="menu-card">
-      <div class="menu-item" onclick="showSection('edit')">
-        <span>✏️ Edit Profile</span>
-        <span>›</span>
-      </div>
-      <div class="menu-item" onclick="showSection('notifications')">
+      <div class="menu-item">
         <span>🔔 Notifications</span>
         <span>›</span>
       </div>
@@ -55,50 +46,10 @@
         <span>💬 Contact Us</span>
         <span>›</span>
       </div>
-      <div class="menu-item" onclick="showSection('security')">
+      <div class="menu-item">
         <span>🔒 Security</span>
         <span>›</span>
       </div>
-    </div>
-
-    <div class="section" id="editSection">
-      <h3>Edit Profile</h3>
-      <div class="form-group">
-        <label>Name</label>
-        <input type="text" id="editName">
-      </div>
-      <div class="form-group">
-        <label>Phone</label>
-        <input type="text" id="editPhone" placeholder="Phone">
-      </div>
-      <div class="form-group">
-        <label>Bio</label>
-        <textarea id="editBio" placeholder="Bio"></textarea>
-      </div>
-      <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
-      <button class="btn btn-secondary" onclick="hideSections()">Back</button>
-      <p id="editMsg"></p>
-    </div>
-
-    <div class="section" id="notifSection">
-      <h3>Notifications</h3>
-      <div id="notifList"></div>
-      <button class="btn btn-secondary" onclick="hideSections()">Back</button>
-    </div>
-
-    <div class="section" id="securitySection">
-      <h3>Change Password</h3>
-      <div class="form-group">
-        <label>Current Password</label>
-        <input type="password" id="currentPass">
-      </div>
-      <div class="form-group">
-        <label>New Password</label>
-        <input type="password" id="newPass">
-      </div>
-      <button class="btn btn-primary" onclick="changePassword()">Update Password</button>
-      <button class="btn btn-secondary" onclick="hideSections()">Back</button>
-      <p id="securityMsg"></p>
     </div>
   </div>
   <div class="nav">
@@ -109,122 +60,22 @@
   </div>
   <script>
     function loadProfile() {
-      var token = localStorage.getItem('token');
-      if (!token) { window.location.href = '/login.html'; return; }
       var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/api/user/me', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.open('GET', '/api/admin/users', true);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4 && xhr.status === 200) {
           try {
-            var user = JSON.parse(xhr.responseText);
-            document.getElementById('userName').textContent = user.name || 'User';
-            document.getElementById('avatar').textContent = (user.name || 'U').charAt(0).toUpperCase();
-            document.getElementById('editName').value = user.name || '';
-            document.getElementById('editPhone').value = user.phone || '';
-            document.getElementById('editBio').value = user.bio || '';
+            var users = JSON.parse(xhr.responseText);
+            var admin = users[0] || {};
+            document.getElementById('userName').textContent = admin.name || 'MBF';
+            document.getElementById('avatar').textContent = (admin.name || 'M').charAt(0).toUpperCase();
+            document.getElementById('taskWallet').textContent = '₦' + (admin.taskWallet || 0).toLocaleString();
+            document.getElementById('referralWallet').textContent = '₦' + (admin.referralWallet || 0).toLocaleString();
+            document.getElementById('tasksDone').textContent = admin.tasksDone || 0;
           } catch (e) {}
         }
       };
       xhr.send();
-    }
-    function showSection(section) {
-      hideSections();
-      if (section === 'edit') document.getElementById('editSection').classList.add('show');
-      if (section === 'notifications') {
-        document.getElementById('notifSection').classList.add('show');
-        loadNotifications();
-      }
-      if (section === 'security') document.getElementById('securitySection').classList.add('show');
-    }
-    function hideSections() {
-      document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('show'); });
-    }
-    function loadNotifications() {
-      var token = localStorage.getItem('token');
-      document.getElementById('notifList').innerHTML = '<p style="color:#888;">Loading...</p>';
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/api/notifications', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            try {
-              var notifs = JSON.parse(xhr.responseText);
-              var html = notifs.length === 0 ? '<p style="color:#888;">No notifications</p>' : '';
-              for (var i = 0; i < notifs.length; i++) {
-                html += '<div class="notification-item"><h4>' + notifs[i].title + '</h4><p>' + notifs[i].message + '</p></div>';
-              }
-              document.getElementById('notifList').innerHTML = html;
-            } catch (e) {
-              document.getElementById('notifList').innerHTML = '<p style="color:#888;">No notifications</p>';
-            }
-          } else {
-            document.getElementById('notifList').innerHTML = '<p style="color:#888;">No notifications</p>';
-          }
-        }
-      };
-      xhr.send();
-    }
-    function saveProfile() {
-      var token = localStorage.getItem('token');
-      var data = {
-        name: document.getElementById('editName').value,
-        phone: document.getElementById('editPhone').value,
-        bio: document.getElementById('editBio').value
-      };
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/user/update', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            document.getElementById('editMsg').className = 'success';
-            document.getElementById('editMsg').textContent = 'Saved!';
-            localStorage.setItem('userName', data.name);
-            loadProfile();
-          } else {
-            document.getElementById('editMsg').className = 'error';
-            document.getElementById('editMsg').textContent = 'Failed to save';
-          }
-        }
-      };
-      xhr.send(JSON.stringify(data));
-    }
-    function changePassword() {
-      var token = localStorage.getItem('token');
-      var data = {
-        currentPassword: document.getElementById('currentPass').value,
-        password: document.getElementById('newPass').value
-      };
-      if (!data.currentPassword || !data.password) {
-        document.getElementById('securityMsg').className = 'error';
-        document.getElementById('securityMsg').textContent = 'Fill all fields';
-        return;
-      }
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/user/update', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            document.getElementById('securityMsg').className = 'success';
-            document.getElementById('securityMsg').textContent = 'Password updated!';
-          } else {
-            try {
-              var res = JSON.parse(xhr.responseText);
-              document.getElementById('securityMsg').className = 'error';
-              document.getElementById('securityMsg').textContent = res.error || 'Failed';
-            } catch (e) {
-              document.getElementById('securityMsg').className = 'error';
-              document.getElementById('securityMsg').textContent = 'Failed';
-            }
-          }
-        }
-      };
-      xhr.send(JSON.stringify(data));
     }
     loadProfile();
   </script>
