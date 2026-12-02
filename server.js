@@ -32,11 +32,15 @@ async function getAuthUser(req) {
   try {
     const auth = req.headers.authorization || '';
     if (!auth.startsWith('Bearer ')) return null;
-    const token = auth.slice(7);
-    if (!token || token.length < 10) return null;
+    const token = auth.slice(7).trim();
+    if (!token || token.length < 5) return null;
     const data = await db.readDb();
-    return (data.users || []).find(u => u.token === token) || null;
-  } catch (e) { return null; }
+    const user = (data.users || []).find(u => u.token === token);
+    return user || null;
+  } catch (e) { 
+    console.error('Auth error:', e);
+    return null; 
+  }
 }
 
 function sanitize(str) {
@@ -126,7 +130,7 @@ const server = http.createServer(async (req, res) => {
         const data = await db.readDb();
         let user = data.users.find(u => u.email === 'admin@zbyte.com.ng');
         if (!user) {
-          user = { email: 'admin@zbyte.com.ng', name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: '', welcomed: true };
+          user = { email: 'admin@zbyte.com.ng', name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: '', welcomed: true };
           data.users.push(user);
         }
         user.token = crypto.randomBytes(32).toString('hex');
@@ -134,6 +138,7 @@ const server = http.createServer(async (req, res) => {
         user.paid = true;
         user.membership = 'gold';
         user.name = 'MBF';
+        user.phone = user.phone || '09010289211';
         if (!user.taskWallet || user.taskWallet < 3500) user.taskWallet = 3500;
         await db.writeDb(data);
         return send(res, 200, { token: user.token, name: user.name, membership: user.membership });
@@ -164,7 +169,7 @@ const server = http.createServer(async (req, res) => {
       const user = await getAuthUser(req);
       if (!user) return send(res, 401, { error: 'Unauthorized' });
       const notifications = [];
-      if (user.paid && !user.welcomed) {
+      if (user.paid) {
         notifications.push({
           id: 'welcome',
           title: 'Welcome to ZBYTE!',
@@ -174,18 +179,6 @@ const server = http.createServer(async (req, res) => {
         });
       }
       return send(res, 200, notifications);
-    }
-
-    if (pathname === '/api/notifications/read' && req.method === 'POST') {
-      const user = await getAuthUser(req);
-      if (!user) return send(res, 401, { error: 'Unauthorized' });
-      const data = await db.readDb();
-      const u = data.users.find(x => x.email === user.email);
-      if (u) {
-        u.welcomed = true;
-        await db.writeDb(data);
-      }
-      return send(res, 200, { success: true });
     }
 
     if (pathname === '/api/user/update' && req.method === 'POST') {
@@ -224,7 +217,16 @@ const server = http.createServer(async (req, res) => {
       }
       const m = (user.membership || '').toLowerCase();
       const limit = m.includes('gold') ? 7 : m.includes('silver') ? 4 : m.includes('premium') ? 2 : 0;
-      return send(res, 200, (data.tasks || []).slice(0, limit));
+      const tasks = data.tasks || [
+        { id: 1, title: 'Share a post', description: 'Share ZBYTE on social media', reward: 500 },
+        { id: 2, title: 'Complete a survey', description: 'Answer a short survey', reward: 500 },
+        { id: 3, title: 'Watch a video', description: 'Watch a promotional video', reward: 500 },
+        { id: 4, title: 'Download an app', description: 'Download and try an app', reward: 500 },
+        { id: 5, title: 'Leave a review', description: 'Leave a review for a product', reward: 500 },
+        { id: 6, title: 'Refer a friend', description: 'Share your referral link', reward: 500 },
+        { id: 7, title: 'Complete profile', description: 'Fill in all profile details', reward: 500 }
+      ];
+      return send(res, 200, tasks.slice(0, limit));
     }
 
     if (pathname === '/api/tasks/complete' && req.method === 'POST') {
@@ -233,14 +235,13 @@ const server = http.createServer(async (req, res) => {
       const p = await getBody(req);
       const data = await db.readDb();
       const u = data.users.find(x => x.email === user.email);
-      const task = (data.tasks || []).find(t => t.id === p.taskId);
-      if (!u || !task) return send(res, 404, { error: 'Not found' });
+      if (!u) return send(res, 404, { error: 'Not found' });
       u.completedTasks = u.completedTasks || [];
       if (u.completedTasks.includes(p.taskId)) return send(res, 400, { error: 'Already done' });
       u.completedTasks.push(p.taskId);
-      u.taskWallet = (u.taskWallet || 0) + (task.reward || 500);
+      u.taskWallet = (u.taskWallet || 0) + 500;
       await db.writeDb(data);
-      return send(res, 200, { success: true, reward: task.reward || 500 });
+      return send(res, 200, { success: true, reward: 500 });
     }
 
     if (pathname === '/api/withdraw' && req.method === 'POST') {
@@ -250,10 +251,13 @@ const server = http.createServer(async (req, res) => {
       const data = await db.readDb();
       const u = data.users.find(x => x.email === user.email);
       const amount = parseFloat(p.amount);
-      if (!u || !amount) return send(res, 400, { error: 'Invalid' });
-      const bal = p.walletType === 'referral' ? (u.referralWallet || 0) : (u.taskWallet || 0);
-      if (amount > bal) return send(res, 400, { error: 'Insufficient' });
-      if (p.walletType === 'referral') u.referralWallet -= amount; else u.taskWallet -= amount;
+      if (!u || !amount) return send(res, 400, { error: 'Invalid amount' });
+      const isReferral = p.walletType === 'referral';
+      const bal = isReferral ? (u.referralWallet || 0) : (u.taskWallet || 0);
+      const minAmount = isReferral ? 10000 : 50000;
+      if (amount < minAmount) return send(res, 400, { error: 'Minimum is ₦' + minAmount.toLocaleString() });
+      if (amount > bal) return send(res, 400, { error: 'Insufficient balance' });
+      if (isReferral) u.referralWallet -= amount; else u.taskWallet -= amount;
       data.withdrawals = data.withdrawals || [];
       data.withdrawals.push({ id: Date.now().toString(), userId: u.email, amount, bankName: sanitize(p.bankName), accountNumber: sanitize(p.accountNumber), accountName: sanitize(p.accountName), status: 'pending', date: new Date().toISOString() });
       await db.writeDb(data);
@@ -265,7 +269,7 @@ const server = http.createServer(async (req, res) => {
       if (!user) return send(res, 401, { error: 'Unauthorized' });
       const p = await getBody(req);
       return paystackInitialize(user.email, parseInt(p.amount) || 20000, (err, result) => {
-        if (err || !result || !result.status) return send(res, 500, { error: 'Failed' });
+        if (err || !result || !result.status) return send(res, 500, { error: 'Payment failed' });
         send(res, 200, { authorization_url: result.data.authorization_url });
       });
     }
