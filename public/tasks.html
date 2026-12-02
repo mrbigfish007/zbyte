@@ -43,64 +43,76 @@
     <a href="/profile.html"><span>👤</span>Profile</a>
   </div>
   <script>
+    var allTasks = [
+      { id: 1, title: 'Share a post', description: 'Share ZBYTE on social media', reward: 500 },
+      { id: 2, title: 'Complete a survey', description: 'Answer a short survey', reward: 500 },
+      { id: 3, title: 'Watch a video', description: 'Watch a promotional video', reward: 500 },
+      { id: 4, title: 'Download an app', description: 'Download and try an app', reward: 500 },
+      { id: 5, title: 'Leave a review', description: 'Leave a review for a product', reward: 500 },
+      { id: 6, title: 'Refer a friend', description: 'Share your referral link', reward: 500 },
+      { id: 7, title: 'Complete profile', description: 'Fill in all profile details', reward: 500 }
+    ];
+
     function loadTasks() {
       var token = localStorage.getItem('token');
       if (!token) { window.location.href = '/login.html'; return; }
-      document.getElementById('tasksError').textContent = 'Loading...';
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/api/tasks', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          document.getElementById('tasksError').textContent = '';
-          if (xhr.status === 200) {
-            try {
-              var tasks = JSON.parse(xhr.responseText);
-              var html = tasks.length === 0 ? '<p style="color:#888;">No tasks available</p>' : '';
-              for (var i = 0; i < tasks.length; i++) {
-                var t = tasks[i];
-                html += '<div class="task-item"><div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div><button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button></div>';
-              }
-              document.getElementById('tasksList').innerHTML = html;
-            } catch (e) {
-              document.getElementById('tasksError').textContent = 'Could not load tasks';
-            }
-          } else {
-            document.getElementById('tasksError').textContent = 'Could not load tasks';
-          }
+      
+      var membership = localStorage.getItem('userMembership') || 'free';
+      var limit = 0;
+      if (membership === 'gold') limit = 7;
+      else if (membership === 'silver') limit = 4;
+      else if (membership === 'premium') limit = 2;
+      
+      var tasks = allTasks.slice(0, limit);
+      var html = '';
+      
+      if (tasks.length === 0) {
+        html = '<p style="color:#888;">Upgrade your membership to unlock tasks</p>';
+      } else {
+        for (var i = 0; i < tasks.length; i++) {
+          var t = tasks[i];
+          html += '<div class="task-item">';
+          html += '<div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div>';
+          html += '<button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button>';
+          html += '</div>';
         }
-      };
-      xhr.send();
+      }
+      
+      document.getElementById('tasksList').innerHTML = html;
     }
+
     function completeTask(taskId, btn) {
       var token = localStorage.getItem('token');
       btn.disabled = true;
       btn.textContent = 'Working...';
+      
       var xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/tasks/complete', true);
       xhr.setRequestHeader('Content-Type', 'application/json');
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
-          try {
-            var data = JSON.parse(xhr.responseText);
-            if (xhr.status === 200) {
-              btn.textContent = 'Done ✓';
-              btn.className = 'task-btn done';
-              alert('Task completed! +₦' + (data.reward || 500));
-            } else {
+          if (xhr.status === 200) {
+            btn.textContent = 'Done ✓';
+            btn.className = 'task-btn done';
+            alert('Task completed! +₦500');
+          } else {
+            try {
+              var data = JSON.parse(xhr.responseText);
               btn.disabled = false;
               btn.textContent = 'Done';
-              alert(data.error || 'Failed');
+              alert(data.error || 'Already completed today');
+            } catch (e) {
+              btn.disabled = false;
+              btn.textContent = 'Done';
+              alert('Error');
             }
-          } catch (e) {
-            btn.disabled = false;
-            btn.textContent = 'Done';
           }
         }
       };
       xhr.send(JSON.stringify({ taskId: taskId }));
     }
+
     loadTasks();
   </script>
 </body>
