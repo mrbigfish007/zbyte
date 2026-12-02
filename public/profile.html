@@ -1,54 +1,49 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Profile – ZBYTE</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZBYTE Profile</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, -apple-system, sans-serif; background: #050510; color: #ffffff; min-height: 100vh; padding-bottom: 90px; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
-    .logo { font-size: 1.4rem; font-weight: 800; background: linear-gradient(135deg,#7c3aed,#3b82f6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-    .container { max-width: 480px; margin: 0 auto; padding: 10px 16px; }
-    .profile-header { text-align: center; margin-bottom: 24px; }
-    .avatar { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg,#7c3aed,#4f46e5); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; margin: 0 auto 12px; overflow: hidden; }
-    .avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .name { font-size: 1.3rem; font-weight: 700; }
-    .email { color: #94a3b8; font-size: 0.85rem; margin-top: 4px; }
-    .card { background: rgba(15,15,35,0.85); border: 1px solid rgba(124,58,237,0.25); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
-    .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.08); cursor: pointer; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: white; min-height: 100vh; padding-bottom: 80px; }
+    .header { padding: 20px; text-align: center; }
+    .avatar { width: 80px; height: 80px; background: #6c5ce7; border-radius: 50%; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: bold; }
+    .name { font-size: 22px; font-weight: bold; }
+    .container { padding: 20px; max-width: 500px; margin: 0 auto; }
+    .menu-card { background: #1a1a2e; border-radius: 12px; margin-bottom: 15px; overflow: hidden; }
+    .menu-item { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2d2d44; cursor: pointer; }
     .menu-item:last-child { border-bottom: none; }
-    .menu-item span { display: flex; align-items: center; gap: 10px; }
-    input, textarea { width: 100%; background: rgba(30,30,60,0.6); border: 1px solid rgba(124,58,237,0.3); border-radius: 10px; padding: 12px; color: white; margin-bottom: 10px; }
-    textarea { min-height: 80px; resize: vertical; }
-    button { background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; border: none; padding: 12px 20px; border-radius: 10px; font-weight: 600; cursor: pointer; width: 100%; }
-    button.secondary { background: #334155; margin-top: 8px; }
-    .logout { background: #ef4444; padding: 6px 12px; font-size: 0.8rem; width: auto; }
-    .nav { position: fixed; bottom: 16px; left: 16px; right: 16px; background: rgba(20,20,40,0.95); border: 1px solid rgba(124,58,237,0.2); border-radius: 20px; display: flex; justify-content: space-around; padding: 8px; }
-    .nav a { color: #94a3b8; text-decoration: none; font-size: 0.65rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 12px; border-radius: 14px; }
-    .nav a.active { background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; }
-    .nav-icon { font-size: 1.2rem; }
-    .section { display: none; }
-    .section.active { display: block; }
-    .notification-item { background: rgba(30,30,60,0.5); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
-    .notification-item .date { font-size: 0.75rem; color: #94a3b8; }
+    .menu-item span { font-size: 16px; }
+    .section { display: none; background: #1a1a2e; padding: 20px; border-radius: 12px; margin-bottom: 15px; }
+    .section.show { display: block; }
+    .section h3 { margin-bottom: 15px; }
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; margin-bottom: 5px; font-size: 14px; color: #aaa; }
+    .form-group input, .form-group textarea { width: 100%; padding: 12px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; font-size: 15px; }
+    .form-group textarea { height: 80px; resize: none; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; }
+    .btn-secondary { background: #2d2d44; color: white; }
+    .error { color: #e74c3c; font-size: 13px; margin-top: 10px; }
+    .success { color: #2ecc71; font-size: 13px; margin-top: 10px; }
+    .notification-item { background: #0f0f1a; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
+    .notification-item h4 { font-size: 14px; margin-bottom: 4px; }
+    .notification-item p { font-size: 13px; color: #aaa; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a2e; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #2d2d44; }
+    .nav a { color: #666; text-decoration: none; text-align: center; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; }
+    .nav a.active { color: #6c5ce7; }
+    .nav a span { font-size: 20px; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="logo">ZBYTE</div>
-    <button class="logout" onclick="logout()">Logout</button>
-  </header>
-
+  <div class="header">
+    <div class="avatar" id="avatar">U</div>
+    <div class="name" id="userName">User</div>
+  </div>
   <div class="container">
-    <div class="profile-header">
-      <div class="avatar" id="avatar">U</div>
-      <div class="name" id="userName">User</div>
-      <div class="email" id="userEmail">email@example.com</div>
-    </div>
-
-    <div class="card">
-      <div class="menu-item" onclick="showSection('editProfile')">
+    <div class="menu-card">
+      <div class="menu-item" onclick="showSection('edit')">
         <span>✏️ Edit Profile</span>
         <span>›</span>
       </div>
@@ -56,7 +51,7 @@
         <span>🔔 Notifications</span>
         <span>›</span>
       </div>
-      <div class="menu-item" onclick="contactUs()">
+      <div class="menu-item" onclick="window.open('https://wa.me/2349010289211', '_blank')">
         <span>💬 Contact Us</span>
         <span>›</span>
       </div>
@@ -66,166 +61,172 @@
       </div>
     </div>
 
-    <div id="editProfile" class="section">
-      <div class="card">
-        <h3 style="margin-bottom: 12px;">Edit Profile</h3>
-        <input type="text" id="editName" placeholder="Name" />
-        <input type="text" id="editPhone" placeholder="Phone" />
+    <div class="section" id="editSection">
+      <h3>Edit Profile</h3>
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="editName">
+      </div>
+      <div class="form-group">
+        <label>Phone</label>
+        <input type="text" id="editPhone" placeholder="Phone">
+      </div>
+      <div class="form-group">
+        <label>Bio</label>
         <textarea id="editBio" placeholder="Bio"></textarea>
-        <button onclick="saveProfile()">Save Changes</button>
-        <button class="secondary" onclick="showSection('main')">Back</button>
-        <div id="profileMsg" style="margin-top: 10px; color: #4ade80;"></div>
       </div>
+      <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+      <button class="btn btn-secondary" onclick="hideSections()">Back</button>
+      <p id="editMsg"></p>
     </div>
 
-    <div id="notifications" class="section">
-      <div class="card">
-        <h3 style="margin-bottom: 12px;">Notifications</h3>
-        <div id="notificationsList">Loading...</div>
-        <button class="secondary" onclick="showSection('main')">Back</button>
-      </div>
+    <div class="section" id="notifSection">
+      <h3>Notifications</h3>
+      <div id="notifList"></div>
+      <button class="btn btn-secondary" onclick="hideSections()">Back</button>
     </div>
 
-    <div id="security" class="section">
-      <div class="card">
-        <h3 style="margin-bottom: 12px;">Change Password</h3>
-        <input type="password" id="currentPassword" placeholder="Current Password" />
-        <input type="password" id="newPassword" placeholder="New Password" />
-        <button onclick="changePassword()">Update Password</button>
-        <button class="secondary" onclick="showSection('main')">Back</button>
-        <div id="securityMsg" style="margin-top: 10px; color: #4ade80;"></div>
+    <div class="section" id="securitySection">
+      <h3>Change Password</h3>
+      <div class="form-group">
+        <label>Current Password</label>
+        <input type="password" id="currentPass">
       </div>
+      <div class="form-group">
+        <label>New Password</label>
+        <input type="password" id="newPass">
+      </div>
+      <button class="btn btn-primary" onclick="changePassword()">Update Password</button>
+      <button class="btn btn-secondary" onclick="hideSections()">Back</button>
+      <p id="securityMsg"></p>
     </div>
   </div>
-
-  <nav class="nav">
-    <a href="/dashboard.html"><div class="nav-icon">🏠</div>Home</a>
-    <a href="/dashboard.html"><div class="nav-icon">📋</div>Tasks</a>
-    <a href="/dashboard.html"><div class="nav-icon">💰</div>Wallet</a>
-    <a href="/profile.html" class="active"><div class="nav-icon">👤</div>Profile</a>
-  </nav>
-
+  <div class="nav">
+    <a href="/dashboard.html"><span>🏠</span>Home</a>
+    <a href="/tasks.html"><span>📋</span>Tasks</a>
+    <a href="/wallet.html"><span>💰</span>Wallet</a>
+    <a href="/profile.html" class="active"><span>👤</span>Profile</a>
+  </div>
   <script>
-    const token = localStorage.getItem('zbyte_token') || localStorage.getItem('token');
-    if (!token) window.location.href = '/login.html';
-
+    function loadProfile() {
+      var token = localStorage.getItem('token');
+      if (!token) { window.location.href = '/login.html'; return; }
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/user/me', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            var user = JSON.parse(xhr.responseText);
+            document.getElementById('userName').textContent = user.name || 'User';
+            document.getElementById('avatar').textContent = (user.name || 'U').charAt(0).toUpperCase();
+            document.getElementById('editName').value = user.name || '';
+            document.getElementById('editPhone').value = user.phone || '';
+            document.getElementById('editBio').value = user.bio || '';
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
     function showSection(section) {
-      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-      if (section !== 'main') {
-        document.getElementById(section).classList.add('active');
+      hideSections();
+      if (section === 'edit') document.getElementById('editSection').classList.add('show');
+      if (section === 'notifications') {
+        document.getElementById('notifSection').classList.add('show');
+        loadNotifications();
       }
+      if (section === 'security') document.getElementById('securitySection').classList.add('show');
     }
-
-    function contactUs() {
-      window.open('https://wa.me/2349010289211', '_blank');
+    function hideSections() {
+      document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('show'); });
     }
-
-    async function loadUser() {
-      try {
-        const res = await fetch('/api/user/me', { headers: { 'Authorization': 'Bearer ' + token } });
-        const user = await res.json();
-        document.getElementById('userName').textContent = user.name || 'User';
-        document.getElementById('userEmail').textContent = user.email || '';
-        document.getElementById('editName').value = user.name || '';
-        document.getElementById('editPhone').value = user.phone || '';
-        document.getElementById('editBio').value = user.bio || '';
-        const avatar = document.getElementById('avatar');
-        if (user.profilePicture) {
-          avatar.innerHTML = `<img src="${user.profilePicture}" alt="Profile" />`;
-        } else {
-          avatar.textContent = (user.name || 'U').charAt(0).toUpperCase();
+    function loadNotifications() {
+      var token = localStorage.getItem('token');
+      document.getElementById('notifList').innerHTML = '<p style="color:#888;">Loading...</p>';
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/notifications', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            try {
+              var notifs = JSON.parse(xhr.responseText);
+              var html = notifs.length === 0 ? '<p style="color:#888;">No notifications</p>' : '';
+              for (var i = 0; i < notifs.length; i++) {
+                html += '<div class="notification-item"><h4>' + notifs[i].title + '</h4><p>' + notifs[i].message + '</p></div>';
+              }
+              document.getElementById('notifList').innerHTML = html;
+            } catch (e) {
+              document.getElementById('notifList').innerHTML = '<p style="color:#888;">No notifications</p>';
+            }
+          } else {
+            document.getElementById('notifList').innerHTML = '<p style="color:#888;">No notifications</p>';
+          }
         }
-      } catch (e) {}
+      };
+      xhr.send();
     }
-
-    async function saveProfile() {
-      const msg = document.getElementById('profileMsg');
-      msg.textContent = '';
-      try {
-        const res = await fetch('/api/user/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({
-            name: document.getElementById('editName').value,
-            phone: document.getElementById('editPhone').value,
-            bio: document.getElementById('editBio').value
-          })
-        });
-        const result = await res.json();
-        if (!res.ok) throw new Error(result.error || 'Failed');
-        msg.textContent = 'Profile updated!';
-        loadUser();
-      } catch (e) {
-        msg.textContent = e.message;
-        msg.style.color = '#f87171';
-      }
-    }
-
-    async function changePassword() {
-      const msg = document.getElementById('securityMsg');
-      msg.textContent = '';
-      try {
-        const res = await fetch('/api/user/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({
-            currentPassword: document.getElementById('currentPassword').value,
-            password: document.getElementById('newPassword').value
-          })
-        });
-        const result = await res.json();
-        if (!res.ok) throw new Error(result.error || 'Failed');
-        msg.textContent = 'Password updated!';
-        document.getElementById('currentPassword').value = '';
-        document.getElementById('newPassword').value = '';
-      } catch (e) {
-        msg.textContent = e.message;
-        msg.style.color = '#f87171';
-      }
-    }
-
-    function logout() {
-      localStorage.clear();
-      window.location.href = '/login.html';
-    }
-
-    async function loadProfileNotifications() {
-      try {
-        const res = await fetch('/api/notifications', {
-          headers: { Authorization: 'Bearer ' + token }
-        });
-        const notes = await res.json();
-        const list = document.getElementById('notificationsList');
-        if (!notes.length) {
-          list.innerHTML = '<div class="notification-item"><div>No notifications yet</div></div>';
-          return;
+    function saveProfile() {
+      var token = localStorage.getItem('token');
+      var data = {
+        name: document.getElementById('editName').value,
+        phone: document.getElementById('editPhone').value,
+        bio: document.getElementById('editBio').value
+      };
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/user/update', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            document.getElementById('editMsg').className = 'success';
+            document.getElementById('editMsg').textContent = 'Saved!';
+            localStorage.setItem('userName', data.name);
+            loadProfile();
+          } else {
+            document.getElementById('editMsg').className = 'error';
+            document.getElementById('editMsg').textContent = 'Failed to save';
+          }
         }
-        list.innerHTML = notes.map(n => `
-          <div class="notification-item">
-            <div style="font-weight:600;">${n.title || 'Notification'}</div>
-            <div>${n.message}</div>
-            <div class="date">${n.created_at ? new Date(n.created_at).toLocaleString() : ''}</div>
-          </div>
-        `).join('');
-
-        // Mark as read
-        fetch('/api/notifications/read', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token }
-        });
-      } catch (e) {
-        document.getElementById('notificationsList').innerHTML = '<div>Failed to load notifications</div>';
-      }
+      };
+      xhr.send(JSON.stringify(data));
     }
-
-    // Override showSection to load notifications
-    const originalShowSection = showSection;
-    showSection = function(id) {
-      originalShowSection(id);
-      if (id === 'notifications') loadProfileNotifications();
-    };
-
-    loadUser();
+    function changePassword() {
+      var token = localStorage.getItem('token');
+      var data = {
+        currentPassword: document.getElementById('currentPass').value,
+        password: document.getElementById('newPass').value
+      };
+      if (!data.currentPassword || !data.password) {
+        document.getElementById('securityMsg').className = 'error';
+        document.getElementById('securityMsg').textContent = 'Fill all fields';
+        return;
+      }
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/user/update', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            document.getElementById('securityMsg').className = 'success';
+            document.getElementById('securityMsg').textContent = 'Password updated!';
+          } else {
+            try {
+              var res = JSON.parse(xhr.responseText);
+              document.getElementById('securityMsg').className = 'error';
+              document.getElementById('securityMsg').textContent = res.error || 'Failed';
+            } catch (e) {
+              document.getElementById('securityMsg').className = 'error';
+              document.getElementById('securityMsg').textContent = 'Failed';
+            }
+          }
+        }
+      };
+      xhr.send(JSON.stringify(data));
+    }
+    loadProfile();
   </script>
 </body>
 </html>
