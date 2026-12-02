@@ -1,478 +1,442 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard – ZBYTE</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZBYTE Dashboard</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, -apple-system, sans-serif; background: #050510; color: #ffffff; min-height: 100vh; padding-bottom: 90px; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
-    .logo { font-size: 1.4rem; font-weight: 800; background: linear-gradient(135deg,#7c3aed,#3b82f6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-    .avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#7c3aed,#4f46e5); display:flex; align-items:center; justify-content:center; font-weight:700; overflow:hidden; }
-    .avatar img { width:100%; height:100%; object-fit:cover; }
-    .container { max-width:480px; margin:0 auto; padding:10px 16px; }
-    .welcome h1 { font-size:1.6rem; margin-bottom:4px; }
-    .welcome p { color:#94a3b8; font-size:0.85rem; margin-bottom:16px; }
-    .membership-badge { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg,#7c3aed,#4f46e5); padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; margin-bottom: 12px; cursor: pointer; }
-    .membership-badge.gold { background: linear-gradient(135deg,#f59e0b,#d97706); color: #000; }
-    .membership-badge.silver { background: linear-gradient(135deg,#94a3b8,#64748b); }
-    .banner { background: linear-gradient(135deg,#1e1b4b,#0f0a2e); border: 1px solid rgba(124,58,237,0.3); border-radius:20px; padding:20px; margin-bottom:16px; position: relative; overflow: hidden; }
-    .banner-badge { display: inline-block; background: linear-gradient(135deg,#f59e0b,#d97706); color: #000; font-size: 0.65rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; margin-bottom: 10px; }
-    .banner h2 { font-size: 1.5rem; margin-bottom: 4px; }
-    .banner h2 span { color: #f59e0b; }
-    .banner p { font-size: 0.8rem; color: #c4b5fd; margin-bottom: 12px; }
-    .banner-z { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 4rem; font-weight: 800; opacity: 0.15; color: #7c3aed; }
-    .banner-features { display: flex; gap: 12px; margin-top: 12px; }
-    .banner-feature { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: #a78bfa; }
-    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
-    .stat-card { background:rgba(15,15,35,0.85); border:1px solid rgba(124,58,237,0.25); border-radius:14px; padding:14px; }
-    .stat-card .label { font-size:0.7rem; color:#94a3b8; }
-    .stat-card .value { font-size:1.25rem; font-weight:700; margin-top:4px; }
-    .card { background:rgba(15,15,35,0.85); border:1px solid rgba(124,58,237,0.25); border-radius:16px; padding:16px; margin-bottom:16px; }
-    .quick { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-    .quick-btn { background:rgba(30,30,60,0.6); border:1px solid rgba(124,58,237,0.2); border-radius:12px; padding:14px; text-align:center; font-size:0.8rem; cursor:pointer; }
-    .referral-box { display:flex; gap:8px; margin-top:10px; }
-    .referral-box input { flex:1; background:rgba(30,30,60,0.6); border:1px solid rgba(124,58,237,0.3); border-radius:10px; padding:10px; color:white; }
-    button { background:linear-gradient(135deg,#7c3aed,#4f46e5); color:white; border:none; padding:10px 16px; border-radius:10px; font-weight:600; cursor:pointer; }
-    .logout { background:#ef4444; padding:6px 12px; font-size:0.8rem; border:none; color:white; border-radius:8px; }
-    .nav { position:fixed; bottom:16px; left:16px; right:16px; background:rgba(20,20,40,0.95); border:1px solid rgba(124,58,237,0.2); border-radius:20px; display:flex; justify-content:space-around; padding:8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
-    .nav a { color:#94a3b8; text-decoration:none; font-size:0.65rem; text-align:center; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 12px; border-radius:14px; }
-    .nav a.active { background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; }
-    .nav-icon { font-size:1.2rem; }
-    .section { display:none; }
-    .section.active { display:block; }
-    .task-item { background:rgba(15,15,35,0.85); border:1px solid rgba(124,58,237,0.25); border-radius:14px; padding:14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
-    .balance-big { font-size:2.4rem; font-weight:800; margin:8px 0; }
-    .withdraw-btn { background: linear-gradient(135deg,#7c3aed,#4f46e5); border:none; color:white; padding:14px 28px; border-radius:30px; font-size:1rem; font-weight:600; margin:16px 0; cursor:pointer; }
-    .chart { height: 120px; background: linear-gradient(to top, rgba(124,58,237,0.2), transparent); border-radius: 8px; margin-top: 10px; display: flex; align-items: flex-end; justify-content: space-around; padding: 10px; }
-    .bar { width: 12px; background: #7c3aed; border-radius: 4px 4px 0 0; }
-    input, select { width:100%; background:rgba(30,30,60,0.6); border:1px solid rgba(124,58,237,0.3); border-radius:10px; padding:12px; color:white; margin-bottom:10px; }
-    .upgrade-modal { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.8); z-index:100; align-items:center; justify-content:center; overflow-y:auto; padding:20px; }
-    .upgrade-modal.show { display:flex; }
-    .upgrade-content { background:#1a1a2e; border-radius:16px; padding:24px; max-width:400px; width:100%; max-height:90vh; overflow-y:auto; }
-    .plan-card { background:rgba(30,30,60,0.6); border:2px solid rgba(124,58,237,0.2); border-radius:12px; padding:16px; margin-bottom:12px; position:relative; }
-    .plan-card.selected { border-color:#7c3aed; background:rgba(124,58,237,0.15); }
-    .plan-card.current { border-color:#22c55e; }
-    .current-badge { position:absolute; top:8px; right:8px; background:#22c55e; color:#000; font-size:0.65rem; font-weight:700; padding:2px 8px; border-radius:10px; }
-    .plan-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
-    .plan-name { font-weight:700; font-size:1.1rem; }
-    .plan-price { color:#a78bfa; font-weight:700; }
-    .plan-features { font-size:0.8rem; color:#94a3b8; }
-    .plan-features li { margin:4px 0; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: white; min-height: 100vh; padding-bottom: 80px; }
+    .header { padding: 20px; display: flex; justify-content: space-between; align-items: center; background: #0f0f1a; position: sticky; top: 0; z-index: 100; }
+    .logo { font-size: 24px; font-weight: bold; color: #6c5ce7; }
+    .header-right { display: flex; align-items: center; gap: 15px; }
+    .bell { font-size: 24px; cursor: pointer; position: relative; }
+    .bell-badge { position: absolute; top: -5px; right: -5px; background: #e74c3c; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; }
+    .avatar { width: 40px; height: 40px; background: #6c5ce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+    .logout { background: #e74c3c; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    .container { padding: 20px; max-width: 600px; margin: 0 auto; }
+    .membership-badge { background: linear-gradient(135deg, #f39c12, #e67e22); padding: 8px 16px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; margin-bottom: 15px; font-size: 14px; font-weight: 600; }
+    .membership-badge.gold { background: linear-gradient(135deg, #f39c12, #e67e22); }
+    .membership-badge.silver { background: linear-gradient(135deg, #bdc3c7, #95a5a6); }
+    .membership-badge.premium { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+    .membership-badge.free { background: #3498db; }
+    h1 { font-size: 32px; margin-bottom: 10px; }
+    h1 span { color: #f39c12; }
+    .subtitle { color: #888; margin-bottom: 25px; font-size: 15px; }
+    .banner { background: linear-gradient(135deg, #2d1b69, #1a1a2e); padding: 25px; border-radius: 16px; margin-bottom: 20px; position: relative; overflow: hidden; }
+    .banner::before { content: 'Z'; position: absolute; right: -10px; top: -20px; font-size: 150px; color: rgba(255,255,255,0.05); font-weight: bold; }
+    .banner-tag { background: #f39c12; color: #000; padding: 5px 12px; border-radius: 15px; display: inline-block; font-size: 11px; font-weight: 600; margin-bottom: 12px; }
+    .banner h2 { font-size: 28px; margin-bottom: 10px; }
+    .banner h2 span { color: #f39c12; }
+    .banner p { color: #aaa; font-size: 14px; line-height: 1.5; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px; }
+    .stat { background: #1a1a2e; padding: 20px; border-radius: 12px; border: 1px solid #2d2d44; }
+    .stat h4 { color: #888; font-size: 13px; margin-bottom: 8px; font-weight: 500; }
+    .stat p { font-size: 26px; font-weight: bold; }
+    .quick-actions { margin-bottom: 20px; }
+    .quick-actions h3 { font-size: 18px; margin-bottom: 15px; }
+    .action-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .action-btn { background: #1a1a2e; border: 1px solid #2d2d44; border-radius: 12px; padding: 15px 10px; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .action-btn:hover { background: #2d2d44; }
+    .action-btn.active { background: #6c5ce7; border-color: #6c5ce7; }
+    .action-btn span { display: block; font-size: 24px; margin-bottom: 5px; }
+    .action-btn label { font-size: 11px; color: #aaa; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a2e; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #2d2d44; }
+    .nav a { color: #666; text-decoration: none; text-align: center; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .nav a.active { color: #6c5ce7; }
+    .nav a span { font-size: 22px; }
+    .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center; }
+    .modal.show { display: flex; }
+    .modal-content { background: #1a1a2e; padding: 25px; border-radius: 16px; width: 90%; max-width: 400px; max-height: 80vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .modal-header h3 { font-size: 20px; }
+    .close-btn { background: none; border: none; color: #888; font-size: 24px; cursor: pointer; }
+    .notification-item { background: #0f0f1a; padding: 15px; border-radius: 10px; margin-bottom: 10px; }
+    .notification-item h4 { font-size: 14px; margin-bottom: 5px; }
+    .notification-item p { font-size: 13px; color: #aaa; }
+    .notification-item small { color: #666; font-size: 11px; }
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; margin-bottom: 5px; font-size: 14px; color: #aaa; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 12px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; font-size: 14px; }
+    .form-group textarea { height: 80px; resize: none; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; }
+    .btn-secondary { background: #2d2d44; color: white; }
+    .error { color: #e74c3c; font-size: 13px; margin-top: 10px; }
+    .success { color: #2ecc71; font-size: 13px; margin-top: 10px; }
+    .task-list { margin-top: 20px; }
+    .task-item { background: #1a1a2e; padding: 15px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #2d2d44; }
+    .task-info h4 { font-size: 15px; margin-bottom: 4px; }
+    .task-info p { font-size: 13px; color: #888; }
+    .task-reward { color: #2ecc71; font-weight: 600; font-size: 14px; }
+    .task-btn { background: #6c5ce7; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .task-btn:disabled { background: #2d2d44; color: #666; cursor: not-allowed; }
+    .task-btn.done { background: #2ecc71; }
   </style>
 </head>
 <body>
-  <header>
+  <div class="header">
     <div class="logo">ZBYTE</div>
-    <div style="display:flex; align-items:center; gap:12px;">
-      <!-- Notification Bell -->
-      <div style="position:relative; cursor:pointer;" onclick="toggleNotifications()">
-        <span style="font-size:1.5rem;">🔔</span>
-        <span id="notifBadge" style="position:absolute; top:-6px; right:-8px; background:#ef4444; color:white; font-size:0.65rem; min-width:16px; height:16px; border-radius:50%; display:none; align-items:center; justify-content:center; font-weight:700;">0</span>
-      </div>
+    <div class="header-right">
+      <div class="bell" onclick="openNotifications()">🔔<span class="bell-badge" id="notifBadge" style="display:none;">1</span></div>
       <div class="avatar" id="avatar">U</div>
       <button class="logout" onclick="logout()">Logout</button>
     </div>
-  </header>
-
-  <!-- Notification Panel -->
-  <div id="notifPanel" style="display:none; position:fixed; top:70px; right:16px; width:320px; max-width:90vw; background:#1e1b4b; border:1px solid rgba(124,58,237,0.4); border-radius:16px; padding:12px; z-index:1000; max-height:70vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.5);">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <strong>Notifications</strong>
-      <span onclick="document.getElementById('notifPanel').style.display='none'; notifOpen=false;" style="cursor:pointer; font-size:1.2rem;">✕</span>
-    </div>
-    <div id="notifList">Loading...</div>
   </div>
 
   <div class="container">
-    <div id="home" class="section active">
-      <div class="welcome">
-        <div class="membership-badge" id="membershipBadge" onclick="showUpgrade()">⭐ Free</div>
-        <h1>Hello, <span id="welcomeName">User</span> ✨</h1>
-        <p>Welcome back! Here's what's happening with your ZBYTE account.</p>
-      </div>
+    <div class="membership-badge" id="membershipBadge">⭐ Free</div>
+    <h1 id="greeting">Hello, <span>User</span> ✨</h1>
+    <p class="subtitle">Welcome back! Here's what's happening with your ZBYTE account.</p>
 
-      <div class="banner">
-        <div class="banner-z">Z</div>
-        <div class="banner-badge">✨ NEW CAMPAIGN</div>
-        <h2>Build. Earn.<br><span>Elevate.</span></h2>
-        <p>Launch powerful campaigns on ZBYTE. Build value, engage users, and earn rewards.</p>
-        <div class="banner-features">
-          <div class="banner-feature">🚀 Build</div>
-          <div class="banner-feature">💰 Earn</div>
-          <div class="banner-feature">📈 Elevate</div>
+    <div class="banner">
+      <div class="banner-tag">✨ NEW CAMPAIGN</div>
+      <h2>Build. Earn. <span>Elevate.</span></h2>
+      <p>Launch powerful campaigns on ZBYTE. Build value, engage users, and earn rewards.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <h4>Task Wallet</h4>
+        <p id="taskWallet">₦0</p>
+      </div>
+      <div class="stat">
+        <h4>Referral Wallet</h4>
+        <p id="referralWallet">₦0</p>
+      </div>
+      <div class="stat">
+        <h4>Tasks Done</h4>
+        <p id="tasksDone">0</p>
+      </div>
+      <div class="stat">
+        <h4>Referral Code</h4>
+        <p id="referralCode">-</p>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <h3>Quick Actions</h3>
+      <div class="action-grid">
+        <div class="action-btn active" onclick="showSection('home')">
+          <span>🏠</span>
+          <label>Home</label>
         </div>
-      </div>
-
-      <div class="stats">
-        <div class="stat-card"><div class="label">Task Wallet</div><div class="value" id="taskWallet">₦0</div></div>
-        <div class="stat-card"><div class="label">Referral Wallet</div><div class="value" id="referralWallet">₦0</div></div>
-        <div class="stat-card"><div class="label">Tasks Done</div><div class="value" id="tasksDone">0</div></div>
-        <div class="stat-card"><div class="label">Referral Code</div><div class="value" id="refCode" style="font-size:1rem;">ADMIN01</div></div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-bottom:12px;">Quick Actions</h3>
-        <div class="quick">
-          <div class="quick-btn" onclick="showSection('tasks')">⚡ New Task</div>
-          <div class="quick-btn" onclick="copyReferral()">🎁 Invite Friends</div>
-          <div class="quick-btn" onclick="showSection('wallet')">💰 Withdraw</div>
-          <div class="quick-btn" onclick="showUpgrade()">📈 Upgrade</div>
+        <div class="action-btn" onclick="showSection('tasks')">
+          <span>📋</span>
+          <label>Tasks</label>
         </div>
-      </div>
-
-      <div class="card">
-        <h3>Earnings Overview</h3>
-        <div class="chart">
-          <div class="bar" style="height:30%"></div><div class="bar" style="height:50%"></div><div class="bar" style="height:40%"></div>
-          <div class="bar" style="height:70%"></div><div class="bar" style="height:60%"></div><div class="bar" style="height:45%"></div><div class="bar" style="height:55%"></div>
+        <div class="action-btn" onclick="showSection('wallet')">
+          <span>💰</span>
+          <label>Wallet</label>
         </div>
-      </div>
-
-      <div class="card">
-        <h3>Your Referral Link</h3>
-        <div class="referral-box">
-          <input type="text" id="referralLink" readonly />
-          <button onclick="copyReferral()">Copy</button>
+        <div class="action-btn" onclick="showSection('profile')">
+          <span>👤</span>
+          <label>Profile</label>
         </div>
       </div>
     </div>
 
-    <div id="tasks" class="section">
-      <div style="margin-bottom:16px;">
-        <h1 style="font-size:1.8rem;">Complete Tasks</h1>
-        <p style="color:#94a3b8; font-size:0.9rem;">Complete tasks. Earn rewards. Level up.</p>
-      </div>
-      <div id="tasksList">Loading...</div>
+    <div id="tasksSection" style="display:none;">
+      <h3 style="margin-bottom:15px;">Complete Tasks</h3>
+      <p style="color:#888; margin-bottom:15px;">Complete tasks. Earn rewards. Level up.</p>
+      <div id="tasksList" class="task-list"></div>
+      <p id="tasksError" class="error"></p>
     </div>
 
-    <div id="wallet" class="section">
-      <div style="text-align:center; margin-bottom:20px;">
-        <div style="font-size:0.85rem; color:#94a3b8;">Total Balance</div>
-        <div class="balance-big" id="totalBalance">₦0.00</div>
-        <div style="font-size:0.75rem; color:#a78bfa;">🔒 Secure • Private • Fast</div>
-        <button class="withdraw-btn" onclick="document.getElementById('withdrawForm').style.display='block'">💳 Withdraw</button>
+    <div id="walletSection" style="display:none;">
+      <h3 style="margin-bottom:15px;">Wallet</h3>
+      <div class="stat" style="margin-bottom:20px;">
+        <h4>Total Balance</h4>
+        <p id="totalBalance">₦0</p>
       </div>
-      <div class="card" id="withdrawForm" style="display:none;">
-        <h3 style="margin-bottom:12px;">Request Withdrawal</h3>
-        <select id="walletType"><option value="task">Task Wallet</option><option value="referral">Referral Wallet</option></select>
-        <input type="number" id="amount" placeholder="Amount" />
-        <input type="text" id="bankName" placeholder="Bank Name" />
-        <input type="text" id="accountNumber" placeholder="Account Number" />
-        <input type="text" id="accountName" placeholder="Account Name" />
-        <button onclick="requestWithdrawal()" style="width:100%;">Submit Withdrawal</button>
-        <div id="withdrawError" style="color:#f87171; margin-top:10px;"></div>
-      </div>
+      <button class="btn btn-primary" onclick="openWithdraw()">Withdraw</button>
     </div>
-  </div>
 
-  <div class="upgrade-modal" id="upgradeModal">
-    <div class="upgrade-content">
-      <h3 style="margin-bottom:4px;">Upgrade Membership</h3>
-      <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Current plan: <span id="currentPlan">Free</span></p>
-      
-      <div class="plan-card" id="plan-premium" onclick="selectUpgrade('premium', 10000)">
-        <div class="plan-header">
-          <div class="plan-name">⭐ Premium</div>
-          <div class="plan-price">₦10,000</div>
-        </div>
-        <ul class="plan-features">
-          <li>✓ Access to basic tasks</li>
-          <li>✓ Earn ₦500 per task</li>
-          <li>✓ 2 tasks available</li>
-          <li>✓ Referral bonuses</li>
-        </ul>
+    <div id="profileSection" style="display:none;">
+      <h3 style="margin-bottom:15px;">Profile</h3>
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="profileName">
       </div>
-
-      <div class="plan-card" id="plan-silver" onclick="selectUpgrade('silver', 20000)">
-        <div class="plan-header">
-          <div class="plan-name">🥈 Silver</div>
-          <div class="plan-price">₦20,000</div>
-        </div>
-        <ul class="plan-features">
-          <li>✓ Access to more surveys</li>
-          <li>✓ Earn ₦500 per task</li>
-          <li>✓ 4 tasks available</li>
-          <li>✓ Referral bonuses</li>
-          <li>✓ Standard support</li>
-        </ul>
+      <div class="form-group">
+        <label>Phone</label>
+        <input type="text" id="profilePhone">
       </div>
-      
-      <div class="plan-card" id="plan-gold" onclick="selectUpgrade('gold', 30000)">
-        <div class="plan-header">
-          <div class="plan-name">👑 Gold</div>
-          <div class="plan-price">₦30,000</div>
-        </div>
-        <ul class="plan-features">
-          <li>✓ Access to all surveys</li>
-          <li>✓ Earn up to ₦1,000 per task</li>
-          <li>✓ 7 tasks available</li>
-          <li>✓ Higher referral bonuses</li>
-          <li>✓ Priority support</li>
-          <li>✓ Exclusive tasks</li>
-        </ul>
+      <div class="form-group">
+        <label>Bio</label>
+        <textarea id="profileBio"></textarea>
       </div>
-
-      <button onclick="proceedToPay()" style="width:100%; margin-top:8px;" id="payBtn" disabled>Select a plan</button>
-      <button onclick="document.getElementById('upgradeModal').classList.remove('show')" style="width:100%; background:#333; margin-top:8px;">Close</button>
+      <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+      <p id="profileMsg"></p>
     </div>
   </div>
 
-  <nav class="nav">
-    <a href="#" onclick="showSection('home')" id="nav-home" class="active"><div class="nav-icon">🏠</div>Home</a>
-    <a href="#" onclick="showSection('tasks')" id="nav-tasks"><div class="nav-icon">📋</div>Tasks</a>
-    <a href="#" onclick="showSection('wallet')" id="nav-wallet"><div class="nav-icon">💰</div>Wallet</a>
-    <a href="/profile.html" id="nav-profile"><div class="nav-icon">👤</div>Profile</a>
-  </nav>
+  <div class="nav">
+    <a href="#" class="active" onclick="showSection('home'); return false;"><span>🏠</span>Home</a>
+    <a href="#" onclick="showSection('tasks'); return false;"><span>📋</span>Tasks</a>
+    <a href="#" onclick="showSection('wallet'); return false;"><span>💰</span>Wallet</a>
+    <a href="#" onclick="showSection('profile'); return false;"><span>👤</span>Profile</a>
+  </div>
+
+  <div class="modal" id="notifModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Notifications</h3>
+        <button class="close-btn" onclick="closeModal('notifModal')">×</button>
+      </div>
+      <div id="notifList"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="withdrawModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Request Withdrawal</h3>
+        <button class="close-btn" onclick="closeModal('withdrawModal')">×</button>
+      </div>
+      <div class="form-group">
+        <label>Wallet</label>
+        <select id="withdrawWallet">
+          <option value="task">Task Wallet</option>
+          <option value="referral">Referral Wallet</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Amount</label>
+        <input type="number" id="withdrawAmount" placeholder="Enter amount">
+      </div>
+      <div class="form-group">
+        <label>Bank Name</label>
+        <input type="text" id="withdrawBank" placeholder="e.g. Opay">
+      </div>
+      <div class="form-group">
+        <label>Account Number</label>
+        <input type="text" id="withdrawAccount" placeholder="Enter account number">
+      </div>
+      <div class="form-group">
+        <label>Account Name</label>
+        <input type="text" id="withdrawName" placeholder="Enter account name">
+      </div>
+      <button class="btn btn-primary" onclick="submitWithdraw()">Submit Withdrawal</button>
+      <p id="withdrawMsg"></p>
+    </div>
+  </div>
 
   <script>
-    const token = localStorage.getItem('zbyte_token') || localStorage.getItem('token');
-    if (!token) window.location.href = '/login.html';
+    var currentUser = null;
 
-    let selectedUpgrade = null;
-    let selectedAmount = 0;
-    let currentMembership = 'free';
+    function loadUser() {
+      var token = localStorage.getItem('token');
+      if (!token) {
+        window.location.href = '/login.html';
+        return;
+      }
+      
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/user/me', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            currentUser = JSON.parse(xhr.responseText);
+            updateUI();
+          } else {
+            localStorage.removeItem('token');
+            window.location.href = '/login.html';
+          }
+        }
+      };
+      xhr.send();
+    }
+
+    function updateUI() {
+      if (!currentUser) return;
+      document.getElementById('greeting').innerHTML = 'Hello, <span>' + (currentUser.name || 'User') + '</span> ✨';
+      document.getElementById('avatar').textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
+      
+      var membership = (currentUser.membership || 'free').toLowerCase();
+      var badge = document.getElementById('membershipBadge');
+      badge.className = 'membership-badge ' + membership;
+      if (membership === 'gold') badge.innerHTML = '👑 Gold Membership';
+      else if (membership === 'silver') badge.innerHTML = '🥈 Silver Membership';
+      else if (membership === 'premium') badge.innerHTML = '⭐ Premium Membership';
+      else badge.innerHTML = '⭐ Free';
+      
+      document.getElementById('taskWallet').textContent = '₦' + (currentUser.taskWallet || 0).toLocaleString();
+      document.getElementById('referralWallet').textContent = '₦' + (currentUser.referralWallet || 0).toLocaleString();
+      document.getElementById('tasksDone').textContent = currentUser.tasksDone || 0;
+      document.getElementById('referralCode').textContent = currentUser.referralCode || '-';
+      document.getElementById('totalBalance').textContent = '₦' + ((currentUser.taskWallet || 0) + (currentUser.referralWallet || 0)).toLocaleString();
+      
+      document.getElementById('profileName').value = currentUser.name || '';
+      document.getElementById('profilePhone').value = currentUser.phone || '';
+      document.getElementById('profileBio').value = currentUser.bio || '';
+    }
 
     function showSection(section) {
-      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-      document.querySelectorAll('.nav a').forEach(a => a.classList.remove('active'));
-      document.getElementById(section).classList.add('active');
-      const nav = document.getElementById('nav-' + section);
-      if (nav) nav.classList.add('active');
+      document.getElementById('tasksSection').style.display = section === 'tasks' ? 'block' : 'none';
+      document.getElementById('walletSection').style.display = section === 'wallet' ? 'block' : 'none';
+      document.getElementById('profileSection').style.display = section === 'profile' ? 'block' : 'none';
+      if (section === 'tasks') loadTasks();
     }
 
-    function copyReferral() {
-      const input = document.getElementById('referralLink');
-      input.select();
-      document.execCommand('copy');
-      alert('Referral link copied!');
-    }
-
-    function showUpgrade() {
-      markCurrentPlan();
-      document.getElementById('upgradeModal').classList.add('show');
-    }
-
-    function markCurrentPlan() {
-      document.querySelectorAll('.plan-card').forEach(p => {
-        p.classList.remove('current');
-        const badge = p.querySelector('.current-badge');
-        if (badge) badge.remove();
-      });
-      const currentCard = document.getElementById('plan-' + currentMembership);
-      if (currentCard) {
-        currentCard.classList.add('current');
-        const badge = document.createElement('div');
-        badge.className = 'current-badge';
-        badge.textContent = 'CURRENT';
-        currentCard.appendChild(badge);
-      }
-    }
-
-    function selectUpgrade(plan, amount) {
-      if (plan === currentMembership) {
-        alert('You are already on this plan');
-        return;
-      }
-      selectedUpgrade = plan;
-      selectedAmount = amount;
-      document.querySelectorAll('.plan-card').forEach(p => p.classList.remove('selected'));
-      document.getElementById('plan-' + plan).classList.add('selected');
-      document.getElementById('payBtn').disabled = false;
-      document.getElementById('payBtn').textContent = 'Upgrade to ' + plan.charAt(0).toUpperCase() + plan.slice(1) + ' – ₦' + amount.toLocaleString();
-    }
-
-    async function proceedToPay() {
-      if (!selectedUpgrade) return;
-      try {
-        const res = await fetch('/api/upgrade', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ membership: selectedUpgrade, amount: selectedAmount })
-        });
-        const result = await res.json();
-        if (result.authorization_url) {
-          window.location.href = result.authorization_url;
-        } else {
-          alert('Payment link not available. Please try again.');
+    function loadTasks() {
+      var token = localStorage.getItem('token');
+      document.getElementById('tasksError').textContent = '';
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/tasks', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            var tasks = JSON.parse(xhr.responseText);
+            var html = '';
+            for (var i = 0; i < tasks.length; i++) {
+              var t = tasks[i];
+              html += '<div class="task-item">';
+              html += '<div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div>';
+              html += '<button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button>';
+              html += '</div>';
+            }
+            document.getElementById('tasksList').innerHTML = html || '<p style="color:#888;">No tasks available</p>';
+          } else {
+            document.getElementById('tasksError').textContent = 'Could not load tasks';
+          }
         }
-      } catch (e) {
-        alert('Error starting payment');
-      }
+      };
+      xhr.send();
     }
 
-    function updateMembershipBadge(plan) {
-      currentMembership = (plan || 'free').toLowerCase();
-      const badge = document.getElementById('membershipBadge');
-      badge.className = 'membership-badge ' + currentMembership;
-      document.getElementById('currentPlan').textContent = plan || 'Free';
-      if (currentMembership.includes('gold')) badge.innerHTML = '👑 Gold Membership';
-      else if (currentMembership.includes('silver')) badge.innerHTML = '🥈 Silver Membership';
-      else if (currentMembership.includes('premium')) badge.innerHTML = '⭐ Premium Membership';
-      else badge.innerHTML = '⭐ Free';
-    }
-
-    async function loadUser() {
-      try {
-        const res = await fetch('/api/user/me', { headers: { 'Authorization': 'Bearer ' + token } });
-        const user = await res.json();
-        const name = user.name || 'User';
-        document.getElementById('welcomeName').textContent = name.split(' ')[0];
-        const avatar = document.getElementById('avatar');
-        if (user.profilePicture) avatar.innerHTML = `<img src="${user.profilePicture}" alt="Profile" />`;
-        else avatar.textContent = name.charAt(0).toUpperCase();
-        updateMembershipBadge(user.membership || 'free');
-        const task = user.taskWallet || 0;
-        const referral = user.referralWallet || 0;
-        document.getElementById('taskWallet').textContent = '₦' + task.toLocaleString();
-        document.getElementById('referralWallet').textContent = '₦' + referral.toLocaleString();
-        document.getElementById('totalBalance').textContent = '₦' + (task + referral).toLocaleString() + '.00';
-        document.getElementById('refCode').textContent = user.referralCode || 'ADMIN01';
-        document.getElementById('referralLink').value = 'https://zbyte-production.up.railway.app/register.html?ref=' + (user.referralCode || 'ADMIN01');
-        const tasksDone = user.completedTasks ? user.completedTasks.length : 0;
-        document.getElementById('tasksDone').textContent = tasksDone;
-      } catch (e) { document.getElementById('welcomeName').textContent = 'User'; }
-    }
-
-    async function loadTasks() {
-      try {
-        const res = await fetch('/api/tasks', { headers: { 'Authorization': 'Bearer ' + token } });
-        const tasks = await res.json();
-        const container = document.getElementById('tasksList');
-        if (!tasks || tasks.length === 0) {
-          container.innerHTML = '<p style="color:#94a3b8;">No tasks available right now.</p>';
-          return;
-        }
-        container.innerHTML = tasks.map(task => `
-          <div class="task-item" id="task-${task.id}">
-            <div>
-              <div style="font-weight:600;">${task.title || 'Task'}</div>
-              <div style="font-size:0.75rem; color:#94a3b8;">${task.description || ''}</div>
-              <div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦${task.reward || 500}</div>
-            </div>
-            <button onclick="completeTask(${task.id}, this)">GO →</button>
-          </div>
-        `).join('');
-      } catch (e) { document.getElementById('tasksList').innerHTML = '<p style="color:#f87171;">Could not load tasks.</p>'; }
-    }
-
-    async function completeTask(taskId, btn) {
+    function completeTask(taskId, btn) {
+      var token = localStorage.getItem('token');
       btn.disabled = true;
       btn.textContent = 'Working...';
-      try {
-        const res = await fetch('/api/tasks/complete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ taskId })
-        });
-        const result = await res.json();
-        if (!res.ok) throw new Error(result.error || 'Failed');
-        alert('Task completed! +₦' + result.reward);
-        btn.textContent = 'Done ✓';
-        btn.style.background = '#22c55e';
-        loadUser();
-      } catch (err) {
-        alert(err.message);
-        btn.disabled = false;
-        btn.textContent = 'GO →';
-      }
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/tasks/complete', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          var data = JSON.parse(xhr.responseText);
+          if (xhr.status === 200) {
+            btn.textContent = 'Done ✓';
+            btn.className = 'task-btn done';
+            alert('Task completed! +₦' + (data.reward || 500));
+            loadUser();
+          } else {
+            btn.disabled = false;
+            btn.textContent = 'Done';
+            alert(data.error || 'Failed');
+          }
+        }
+      };
+      xhr.send(JSON.stringify({ taskId: taskId }));
     }
 
-    async function requestWithdrawal() {
-      const errorEl = document.getElementById('withdrawError');
-      errorEl.textContent = '';
-      const data = {
-        walletType: document.getElementById('walletType').value,
-        amount: document.getElementById('amount').value,
-        bankName: document.getElementById('bankName').value,
-        accountNumber: document.getElementById('accountNumber').value,
-        accountName: document.getElementById('accountName').value
+    function openNotifications() {
+      var token = localStorage.getItem('token');
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/notifications', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            var notifs = JSON.parse(xhr.responseText);
+            var html = '';
+            if (notifs.length === 0) {
+              html = '<p style="color:#888;">No notifications</p>';
+            } else {
+              for (var i = 0; i < notifs.length; i++) {
+                var n = notifs[i];
+                html += '<div class="notification-item"><h4>' + n.title + '</h4><p>' + n.message + '</p><small>' + new Date(n.date).toLocaleDateString() + '</small></div>';
+              }
+            }
+            document.getElementById('notifList').innerHTML = html;
+            document.getElementById('notifModal').className = 'modal show';
+          } else {
+            document.getElementById('notifList').innerHTML = '<p class="error">Failed to load</p>';
+            document.getElementById('notifModal').className = 'modal show';
+          }
+        }
+      };
+      xhr.send();
+    }
+
+    function openWithdraw() {
+      document.getElementById('withdrawModal').className = 'modal show';
+      document.getElementById('withdrawMsg').textContent = '';
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).className = 'modal';
+    }
+
+    function submitWithdraw() {
+      var token = localStorage.getItem('token');
+      var data = {
+        walletType: document.getElementById('withdrawWallet').value,
+        amount: parseFloat(document.getElementById('withdrawAmount').value),
+        bankName: document.getElementById('withdrawBank').value,
+        accountNumber: document.getElementById('withdrawAccount').value,
+        accountName: document.getElementById('withdrawName').value
       };
       if (!data.amount || !data.bankName || !data.accountNumber || !data.accountName) {
-        errorEl.textContent = 'Please fill all fields';
+        document.getElementById('withdrawMsg').className = 'error';
+        document.getElementById('withdrawMsg').textContent = 'Fill all fields';
         return;
       }
-      try {
-        const res = await fetch('/api/withdraw', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify(data)
-        });
-        const result = await res.json();
-        if (!res.ok) throw new Error(result.error || 'Failed');
-        alert('Withdrawal request submitted successfully!');
-        document.getElementById('amount').value = '';
-        document.getElementById('bankName').value = '';
-        document.getElementById('accountNumber').value = '';
-        document.getElementById('accountName').value = '';
-        document.getElementById('withdrawForm').style.display = 'none';
-        loadUser();
-      } catch (err) { errorEl.textContent = err.message; }
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/withdraw', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          var res = JSON.parse(xhr.responseText);
+          if (xhr.status === 200) {
+            document.getElementById('withdrawMsg').className = 'success';
+            document.getElementById('withdrawMsg').textContent = 'Withdrawal submitted!';
+            loadUser();
+          } else {
+            document.getElementById('withdrawMsg').className = 'error';
+            document.getElementById('withdrawMsg').textContent = res.error || 'Failed';
+          }
+        }
+      };
+      xhr.send(JSON.stringify(data));
+    }
+
+    function saveProfile() {
+      var token = localStorage.getItem('token');
+      var data = {
+        name: document.getElementById('profileName').value,
+        phone: document.getElementById('profilePhone').value,
+        bio: document.getElementById('profileBio').value
+      };
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/user/update', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            document.getElementById('profileMsg').className = 'success';
+            document.getElementById('profileMsg').textContent = 'Saved!';
+            loadUser();
+          } else {
+            document.getElementById('profileMsg').className = 'error';
+            document.getElementById('profileMsg').textContent = 'Failed';
+          }
+        }
+      };
+      xhr.send(JSON.stringify(data));
     }
 
     function logout() {
-      localStorage.clear();
+      localStorage.removeItem('token');
       window.location.href = '/login.html';
     }
 
-    // Notifications
-    let notifOpen = false;
-
-    async function loadNotifications() {
-      try {
-        const res = await fetch('/api/notifications', {
-          headers: { Authorization: 'Bearer ' + token }
-        });
-        const notes = await res.json();
-        const badge = document.getElementById('notifBadge');
-        const unread = notes.filter(n => !n.read).length;
-        if (unread > 0) {
-          badge.style.display = 'flex';
-          badge.textContent = unread > 9 ? '9+' : unread;
-        } else {
-          badge.style.display = 'none';
-        }
-
-        const list = document.getElementById('notifList');
-        if (!notes.length) {
-          list.innerHTML = '<div style="color:#94a3b8; font-size:0.85rem; padding:10px;">No notifications yet</div>';
-          return;
-        }
-        list.innerHTML = notes.map(n => `
-          <div style="padding:10px; border-bottom:1px solid rgba(255,255,255,0.1); font-size:0.85rem;">
-            <div style="font-weight:600;">${n.title || 'Notification'}</div>
-            <div style="color:#c4b5fd; margin-top:2px;">${n.message}</div>
-            <div style="color:#64748b; font-size:0.7rem; margin-top:4px;">${n.created_at ? new Date(n.created_at).toLocaleString() : ''}</div>
-          </div>
-        `).join('');
-      } catch (e) {
-        document.getElementById('notifList').innerHTML = '<div style="color:#f87171;">Failed to load</div>';
-      }
-    }
-
-    function toggleNotifications() {
-      const panel = document.getElementById('notifPanel');
-      notifOpen = !notifOpen;
-      panel.style.display = notifOpen ? 'block' : 'none';
-      if (notifOpen) {
-        loadNotifications();
-        // Mark as read
-        fetch('/api/notifications/read', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token }
-        }).then(() => {
-          // Refresh badge after short delay
-          setTimeout(loadNotifications, 500);
-        });
-      }
-    }
-
-    // Load on start
-    loadNotifications();
-
     loadUser();
-    loadTasks();
   </script>
 </body>
 </html>
