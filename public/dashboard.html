@@ -31,11 +31,6 @@
     .stat { background: #1a1a2e; padding: 16px; border-radius: 10px; border: 1px solid #2d2d44; }
     .stat h4 { color: #888; font-size: 12px; margin-bottom: 6px; }
     .stat p { font-size: 22px; font-weight: bold; }
-    .overview { background: #1a1a2e; padding: 16px; border-radius: 12px; margin-bottom: 18px; border: 1px solid #2d2d44; }
-    .overview h3 { font-size: 16px; margin-bottom: 12px; }
-    .overview-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2d2d44; }
-    .overview-item:last-child { border-bottom: none; }
-    .overview-item span { color: #888; }
     .referral-box { background: #1a1a2e; padding: 16px; border-radius: 12px; margin-bottom: 18px; border: 1px solid #2d2d44; }
     .referral-box h3 { font-size: 16px; margin-bottom: 10px; }
     .referral-link { background: #0f0f1a; padding: 10px; border-radius: 8px; font-size: 13px; word-break: break-all; margin-bottom: 10px; }
@@ -53,22 +48,6 @@
     .notification-item { background: #0f0f1a; padding: 12px; border-radius: 8px; margin-bottom: 8px; }
     .notification-item h4 { font-size: 13px; margin-bottom: 4px; }
     .notification-item p { font-size: 12px; color: #aaa; }
-    .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; margin-bottom: 4px; font-size: 13px; color: #aaa; }
-    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; font-size: 14px; }
-    .form-group textarea { height: 70px; resize: none; }
-    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
-    .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; }
-    .btn-success { background: #2ecc71; color: white; }
-    .error { color: #e74c3c; font-size: 12px; margin-top: 8px; }
-    .success { color: #2ecc71; font-size: 12px; margin-top: 8px; }
-    .task-item { background: #1a1a2e; padding: 14px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #2d2d44; }
-    .task-info h4 { font-size: 14px; margin-bottom: 3px; }
-    .task-info p { font-size: 12px; color: #888; }
-    .task-reward { color: #2ecc71; font-weight: 600; font-size: 13px; }
-    .task-btn { background: #6c5ce7; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-    .task-btn:disabled { background: #2d2d44; color: #666; }
-    .task-btn.done { background: #2ecc71; }
     .plan-card { background: #0f0f1a; padding: 16px; border-radius: 12px; margin-bottom: 12px; border: 2px solid #2d2d44; }
     .plan-card.current { border-color: #f39c12; }
     .plan-card h4 { font-size: 16px; margin-bottom: 6px; }
@@ -76,6 +55,8 @@
     .plan-card ul { list-style: none; margin-bottom: 12px; }
     .plan-card li { font-size: 13px; color: #aaa; padding: 4px 0; }
     .plan-card li::before { content: '✓ '; color: #2ecc71; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; }
   </style>
 </head>
 <body>
@@ -97,14 +78,6 @@
       <div class="banner-tag">✨ NEW CAMPAIGN</div>
       <h2>Build. Earn. <span>Elevate.</span></h2>
       <p>Launch powerful campaigns on ZBYTE. Build value, engage users, and earn rewards.</p>
-    </div>
-
-    <div class="overview">
-      <h3>Overview</h3>
-      <div class="overview-item"><span>Membership</span><strong id="overviewMembership">Free</strong></div>
-      <div class="overview-item"><span>Task Wallet</span><strong id="overviewTask">₦0</strong></div>
-      <div class="overview-item"><span>Referral Wallet</span><strong id="overviewReferral">₦0</strong></div>
-      <div class="overview-item"><span>Tasks Done</span><strong id="overviewTasks">0</strong></div>
     </div>
 
     <div class="stats">
@@ -131,47 +104,13 @@
       <div class="referral-link" id="referralLink">https://zbyte-production.up.railway.app/register.html?ref=</div>
       <button class="copy-btn" onclick="copyReferral()">Copy Link</button>
     </div>
-
-    <div id="tasksSection" style="display:none;">
-      <h3 style="margin-bottom:12px;">Complete Tasks</h3>
-      <p style="color:#888; margin-bottom:12px; font-size:13px;">Complete tasks. Earn rewards. Level up.</p>
-      <div id="tasksList"></div>
-      <p id="tasksError" class="error"></p>
-    </div>
-
-    <div id="walletSection" style="display:none;">
-      <h3 style="margin-bottom:12px;">Wallet</h3>
-      <div class="stat" style="margin-bottom:15px;">
-        <h4>Total Balance</h4>
-        <p id="totalBalance">₦0</p>
-      </div>
-      <button class="btn btn-primary" onclick="openWithdraw()">Withdraw</button>
-    </div>
-
-    <div id="profileSection" style="display:none;">
-      <h3 style="margin-bottom:12px;">Profile</h3>
-      <div class="form-group">
-        <label>Name</label>
-        <input type="text" id="profileName">
-      </div>
-      <div class="form-group">
-        <label>Phone</label>
-        <input type="text" id="profilePhone">
-      </div>
-      <div class="form-group">
-        <label>Bio</label>
-        <textarea id="profileBio"></textarea>
-      </div>
-      <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
-      <p id="profileMsg"></p>
-    </div>
   </div>
 
   <div class="nav">
-    <a href="#" class="active" onclick="showSection('home'); return false;"><span>🏠</span>Home</a>
-    <a href="#" onclick="showSection('tasks'); return false;"><span>📋</span>Tasks</a>
-    <a href="#" onclick="showSection('wallet'); return false;"><span>💰</span>Wallet</a>
-    <a href="#" onclick="showSection('profile'); return false;"><span>👤</span>Profile</a>
+    <a href="/dashboard.html" class="active"><span>🏠</span>Home</a>
+    <a href="/tasks.html"><span>📋</span>Tasks</a>
+    <a href="/wallet.html"><span>💰</span>Wallet</a>
+    <a href="/profile.html"><span>👤</span>Profile</a>
   </div>
 
   <div class="modal" id="notifModal">
@@ -181,40 +120,6 @@
         <button class="close-btn" onclick="closeModal('notifModal')">×</button>
       </div>
       <div id="notifList"></div>
-    </div>
-  </div>
-
-  <div class="modal" id="withdrawModal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Request Withdrawal</h3>
-        <button class="close-btn" onclick="closeModal('withdrawModal')">×</button>
-      </div>
-      <div class="form-group">
-        <label>Wallet</label>
-        <select id="withdrawWallet">
-          <option value="task">Task Wallet</option>
-          <option value="referral">Referral Wallet</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Amount</label>
-        <input type="number" id="withdrawAmount" placeholder="Enter amount">
-      </div>
-      <div class="form-group">
-        <label>Bank Name</label>
-        <input type="text" id="withdrawBank" placeholder="e.g. Opay">
-      </div>
-      <div class="form-group">
-        <label>Account Number</label>
-        <input type="text" id="withdrawAccount" placeholder="Enter account number">
-      </div>
-      <div class="form-group">
-        <label>Account Name</label>
-        <input type="text" id="withdrawName" placeholder="Enter account name">
-      </div>
-      <button class="btn btn-primary" onclick="submitWithdraw()">Submit Withdrawal</button>
-      <p id="withdrawMsg"></p>
     </div>
   </div>
 
@@ -230,7 +135,7 @@
         <ul>
           <li>2 tasks per day</li>
           <li>₦500 per task</li>
-          <li>Referral: ₦1,000</li>
+          <li>Referral reward: ₦1,000</li>
         </ul>
         <button class="btn btn-primary" onclick="upgrade('premium', 10000)">Upgrade to Premium</button>
       </div>
@@ -240,7 +145,7 @@
         <ul>
           <li>4 tasks per day</li>
           <li>₦500 per task</li>
-          <li>Referral: ₦2,000</li>
+          <li>Referral reward: ₦2,000</li>
         </ul>
         <button class="btn btn-primary" onclick="upgrade('silver', 20000)">Upgrade to Silver</button>
       </div>
@@ -250,7 +155,7 @@
         <ul>
           <li>7 tasks per day</li>
           <li>₦500 per task</li>
-          <li>Referral: ₦3,000</li>
+          <li>Referral reward: ₦3,000</li>
         </ul>
         <button class="btn btn-primary" onclick="upgrade('gold', 30000)">Upgrade to Gold</button>
       </div>
@@ -258,8 +163,6 @@
   </div>
 
   <script>
-    var currentUser = null;
-
     function loadUser() {
       var savedName = localStorage.getItem('userName');
       var savedMembership = localStorage.getItem('userMembership');
@@ -268,12 +171,7 @@
         document.getElementById('avatar').textContent = savedName.charAt(0).toUpperCase();
       }
       if (savedMembership) {
-        var badge = document.getElementById('membershipBadge');
-        badge.className = 'membership-badge ' + savedMembership;
-        if (savedMembership === 'gold') badge.innerHTML = '👑 Gold Membership';
-        else if (savedMembership === 'silver') badge.innerHTML = '🥈 Silver Membership';
-        else if (savedMembership === 'premium') badge.innerHTML = '⭐ Premium Membership';
-        else badge.innerHTML = '⭐ Free';
+        updateBadge(savedMembership);
       }
       
       var token = localStorage.getItem('token');
@@ -288,124 +186,30 @@
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4 && xhr.status === 200) {
           try {
-            currentUser = JSON.parse(xhr.responseText);
-            updateUI();
+            var user = JSON.parse(xhr.responseText);
+            document.getElementById('greeting').innerHTML = 'Hello, <span>' + (user.name || 'User') + '</span> ✨';
+            document.getElementById('avatar').textContent = (user.name || 'U').charAt(0).toUpperCase();
+            document.getElementById('taskWallet').textContent = '₦' + (user.taskWallet || 0).toLocaleString();
+            document.getElementById('referralWallet').textContent = '₦' + (user.referralWallet || 0).toLocaleString();
+            document.getElementById('tasksDone').textContent = user.tasksDone || 0;
+            document.getElementById('referralCode').textContent = user.referralCode || '-';
+            document.getElementById('referralLink').textContent = 'https://zbyte-production.up.railway.app/register.html?ref=' + (user.referralCode || '');
+            updateBadge(user.membership || 'free');
+            localStorage.setItem('userName', user.name || 'User');
+            localStorage.setItem('userMembership', user.membership || 'free');
           } catch (e) {}
         }
       };
       xhr.send();
     }
 
-    function updateUI() {
-      if (!currentUser) return;
-      document.getElementById('greeting').innerHTML = 'Hello, <span>' + (currentUser.name || 'User') + '</span> ✨';
-      document.getElementById('avatar').textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
-      localStorage.setItem('userName', currentUser.name || 'User');
-      localStorage.setItem('userMembership', currentUser.membership || 'free');
-      
-      var membership = (currentUser.membership || 'free').toLowerCase();
+    function updateBadge(membership) {
       var badge = document.getElementById('membershipBadge');
       badge.className = 'membership-badge ' + membership;
       if (membership === 'gold') badge.innerHTML = '👑 Gold Membership';
       else if (membership === 'silver') badge.innerHTML = '🥈 Silver Membership';
       else if (membership === 'premium') badge.innerHTML = '⭐ Premium Membership';
       else badge.innerHTML = '⭐ Free';
-      
-      document.getElementById('taskWallet').textContent = '₦' + (currentUser.taskWallet || 0).toLocaleString();
-      document.getElementById('referralWallet').textContent = '₦' + (currentUser.referralWallet || 0).toLocaleString();
-      document.getElementById('tasksDone').textContent = currentUser.tasksDone || 0;
-      document.getElementById('referralCode').textContent = currentUser.referralCode || '-';
-      document.getElementById('totalBalance').textContent = '₦' + ((currentUser.taskWallet || 0) + (currentUser.referralWallet || 0)).toLocaleString();
-      
-      document.getElementById('overviewMembership').textContent = membership.charAt(0).toUpperCase() + membership.slice(1);
-      document.getElementById('overviewTask').textContent = '₦' + (currentUser.taskWallet || 0).toLocaleString();
-      document.getElementById('overviewReferral').textContent = '₦' + (currentUser.referralWallet || 0).toLocaleString();
-      document.getElementById('overviewTasks').textContent = currentUser.tasksDone || 0;
-      
-      document.getElementById('referralLink').textContent = 'https://zbyte-production.up.railway.app/register.html?ref=' + (currentUser.referralCode || '');
-      
-      document.getElementById('profileName').value = currentUser.name || '';
-      document.getElementById('profilePhone').value = currentUser.phone || '';
-      document.getElementById('profileBio').value = currentUser.bio || '';
-      
-      document.getElementById('planPremium').className = membership === 'premium' ? 'plan-card current' : 'plan-card';
-      document.getElementById('planSilver').className = membership === 'silver' ? 'plan-card current' : 'plan-card';
-      document.getElementById('planGold').className = membership === 'gold' ? 'plan-card current' : 'plan-card';
-    }
-
-    function showSection(section) {
-      document.getElementById('tasksSection').style.display = section === 'tasks' ? 'block' : 'none';
-      document.getElementById('walletSection').style.display = section === 'wallet' ? 'block' : 'none';
-      document.getElementById('profileSection').style.display = section === 'profile' ? 'block' : 'none';
-      if (section === 'tasks') loadTasks();
-    }
-
-    function loadTasks() {
-      var token = localStorage.getItem('token');
-      document.getElementById('tasksError').textContent = 'Loading...';
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/api/tasks', true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          document.getElementById('tasksError').textContent = '';
-          if (xhr.status === 200) {
-            try {
-              var tasks = JSON.parse(xhr.responseText);
-              var html = '';
-              if (tasks.length === 0) {
-                html = '<p style="color:#888;">No tasks available. Check back later.</p>';
-              } else {
-                for (var i = 0; i < tasks.length; i++) {
-                  var t = tasks[i];
-                  html += '<div class="task-item">';
-                  html += '<div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div>';
-                  html += '<button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button>';
-                  html += '</div>';
-                }
-              }
-              document.getElementById('tasksList').innerHTML = html;
-            } catch (e) {
-              document.getElementById('tasksError').textContent = 'Could not load tasks';
-            }
-          } else {
-            document.getElementById('tasksError').textContent = 'Could not load tasks';
-          }
-        }
-      };
-      xhr.send();
-    }
-
-    function completeTask(taskId, btn) {
-      var token = localStorage.getItem('token');
-      btn.disabled = true;
-      btn.textContent = 'Working...';
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/tasks/complete', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          try {
-            var data = JSON.parse(xhr.responseText);
-            if (xhr.status === 200) {
-              btn.textContent = 'Done ✓';
-              btn.className = 'task-btn done';
-              alert('Task completed! +₦' + (data.reward || 500));
-              loadUser();
-            } else {
-              btn.disabled = false;
-              btn.textContent = 'Done';
-              alert(data.error || 'Failed');
-            }
-          } catch (e) {
-            btn.disabled = false;
-            btn.textContent = 'Done';
-            alert('Error');
-          }
-        }
-      };
-      xhr.send(JSON.stringify({ taskId: taskId }));
     }
 
     function openNotifications() {
@@ -420,21 +224,16 @@
           if (xhr.status === 200) {
             try {
               var notifs = JSON.parse(xhr.responseText);
-              var html = '';
-              if (notifs.length === 0) {
-                html = '<p style="color:#888;">No notifications</p>';
-              } else {
-                for (var i = 0; i < notifs.length; i++) {
-                  var n = notifs[i];
-                  html += '<div class="notification-item"><h4>' + n.title + '</h4><p>' + n.message + '</p></div>';
-                }
+              var html = notifs.length === 0 ? '<p style="color:#888;">No notifications</p>' : '';
+              for (var i = 0; i < notifs.length; i++) {
+                html += '<div class="notification-item"><h4>' + notifs[i].title + '</h4><p>' + notifs[i].message + '</p></div>';
               }
               document.getElementById('notifList').innerHTML = html;
             } catch (e) {
               document.getElementById('notifList').innerHTML = '<p style="color:#888;">No notifications</p>';
             }
           } else {
-            document.getElementById('notifList').innerHTML = '<p class="error">Failed to load</p>';
+            document.getElementById('notifList').innerHTML = '<p style="color:#e74c3c;">Failed to load</p>';
           }
         }
       };
@@ -468,79 +267,8 @@
       xhr.send(JSON.stringify({ plan: plan, amount: amount }));
     }
 
-    function openWithdraw() {
-      document.getElementById('withdrawModal').className = 'modal show';
-      document.getElementById('withdrawMsg').textContent = '';
-    }
-
     function closeModal(id) {
       document.getElementById(id).className = 'modal';
-    }
-
-    function submitWithdraw() {
-      var token = localStorage.getItem('token');
-      var data = {
-        walletType: document.getElementById('withdrawWallet').value,
-        amount: parseFloat(document.getElementById('withdrawAmount').value),
-        bankName: document.getElementById('withdrawBank').value,
-        accountNumber: document.getElementById('withdrawAccount').value,
-        accountName: document.getElementById('withdrawName').value
-      };
-      if (!data.amount || !data.bankName || !data.accountNumber || !data.accountName) {
-        document.getElementById('withdrawMsg').className = 'error';
-        document.getElementById('withdrawMsg').textContent = 'Fill all fields';
-        return;
-      }
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/withdraw', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          try {
-            var res = JSON.parse(xhr.responseText);
-            if (xhr.status === 200) {
-              document.getElementById('withdrawMsg').className = 'success';
-              document.getElementById('withdrawMsg').textContent = 'Withdrawal submitted!';
-              loadUser();
-            } else {
-              document.getElementById('withdrawMsg').className = 'error';
-              document.getElementById('withdrawMsg').textContent = res.error || 'Failed';
-            }
-          } catch (e) {
-            document.getElementById('withdrawMsg').className = 'error';
-            document.getElementById('withdrawMsg').textContent = 'Error';
-          }
-        }
-      };
-      xhr.send(JSON.stringify(data));
-    }
-
-    function saveProfile() {
-      var token = localStorage.getItem('token');
-      var data = {
-        name: document.getElementById('profileName').value,
-        phone: document.getElementById('profilePhone').value,
-        bio: document.getElementById('profileBio').value
-      };
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/user/update', true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            document.getElementById('profileMsg').className = 'success';
-            document.getElementById('profileMsg').textContent = 'Saved!';
-            localStorage.setItem('userName', data.name);
-            loadUser();
-          } else {
-            document.getElementById('profileMsg').className = 'error';
-            document.getElementById('profileMsg').textContent = 'Failed';
-          }
-        }
-      };
-      xhr.send(JSON.stringify(data));
     }
 
     function copyReferral() {
