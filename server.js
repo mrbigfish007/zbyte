@@ -189,7 +189,8 @@ const server = http.createServer(async (req, res) => {
       const data = await db.readDb();
       return send(res, 200, (data.users || []).map(u => ({
         name: u.name, email: u.email, phone: u.phone || '', membership: u.membership,
-        taskWallet: u.taskWallet || 0, referralWallet: u.referralWallet || 0, paid: !!u.paid, isAdmin: !!u.isAdmin
+        taskWallet: u.taskWallet || 0, referralWallet: u.referralWallet || 0, 
+        tasksDone: (u.completedTasks || []).length, paid: !!u.paid, isAdmin: !!u.isAdmin
       })));
     }
 
