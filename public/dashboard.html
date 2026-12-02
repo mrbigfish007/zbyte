@@ -6,71 +6,65 @@
   <title>ZBYTE Dashboard</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: white; min-height: 100vh; padding-bottom: 80px; }
-    .header { padding: 20px; display: flex; justify-content: space-between; align-items: center; background: #0f0f1a; position: sticky; top: 0; z-index: 100; }
-    .logo { font-size: 24px; font-weight: bold; color: #6c5ce7; }
-    .header-right { display: flex; align-items: center; gap: 15px; }
-    .bell { font-size: 24px; cursor: pointer; position: relative; }
-    .bell-badge { position: absolute; top: -5px; right: -5px; background: #e74c3c; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; }
-    .avatar { width: 40px; height: 40px; background: #6c5ce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
-    .logout { background: #e74c3c; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-    .container { padding: 20px; max-width: 600px; margin: 0 auto; }
-    .membership-badge { background: linear-gradient(135deg, #f39c12, #e67e22); padding: 8px 16px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; margin-bottom: 15px; font-size: 14px; font-weight: 600; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: white; min-height: 100vh; padding-bottom: 70px; }
+    .header { padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; background: #0f0f1a; position: sticky; top: 0; z-index: 100; }
+    .logo { font-size: 22px; font-weight: bold; color: #6c5ce7; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .bell { font-size: 22px; cursor: pointer; }
+    .avatar { width: 36px; height: 36px; background: #6c5ce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; }
+    .logout { background: #e74c3c; color: white; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .container { padding: 15px 20px; max-width: 600px; margin: 0 auto; }
+    .membership-badge { background: linear-gradient(135deg, #f39c12, #e67e22); padding: 6px 14px; border-radius: 20px; display: inline-block; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
     .membership-badge.gold { background: linear-gradient(135deg, #f39c12, #e67e22); }
     .membership-badge.silver { background: linear-gradient(135deg, #bdc3c7, #95a5a6); }
     .membership-badge.premium { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
     .membership-badge.free { background: #3498db; }
-    h1 { font-size: 32px; margin-bottom: 10px; }
+    h1 { font-size: 26px; margin-bottom: 8px; }
     h1 span { color: #f39c12; }
-    .subtitle { color: #888; margin-bottom: 25px; font-size: 15px; }
-    .banner { background: linear-gradient(135deg, #2d1b69, #1a1a2e); padding: 25px; border-radius: 16px; margin-bottom: 20px; position: relative; overflow: hidden; }
-    .banner::before { content: 'Z'; position: absolute; right: -10px; top: -20px; font-size: 150px; color: rgba(255,255,255,0.05); font-weight: bold; }
-    .banner-tag { background: #f39c12; color: #000; padding: 5px 12px; border-radius: 15px; display: inline-block; font-size: 11px; font-weight: 600; margin-bottom: 12px; }
-    .banner h2 { font-size: 28px; margin-bottom: 10px; }
+    .subtitle { color: #888; margin-bottom: 20px; font-size: 14px; }
+    .banner { background: linear-gradient(135deg, #2d1b69, #1a1a2e); padding: 20px; border-radius: 14px; margin-bottom: 18px; }
+    .banner-tag { background: #f39c12; color: #000; padding: 4px 10px; border-radius: 12px; display: inline-block; font-size: 10px; font-weight: 600; margin-bottom: 10px; }
+    .banner h2 { font-size: 22px; margin-bottom: 8px; }
     .banner h2 span { color: #f39c12; }
-    .banner p { color: #aaa; font-size: 14px; line-height: 1.5; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px; }
-    .stat { background: #1a1a2e; padding: 20px; border-radius: 12px; border: 1px solid #2d2d44; }
-    .stat h4 { color: #888; font-size: 13px; margin-bottom: 8px; font-weight: 500; }
-    .stat p { font-size: 26px; font-weight: bold; }
-    .quick-actions { margin-bottom: 20px; }
-    .quick-actions h3 { font-size: 18px; margin-bottom: 15px; }
-    .action-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .action-btn { background: #1a1a2e; border: 1px solid #2d2d44; border-radius: 12px; padding: 15px 10px; text-align: center; cursor: pointer; transition: all 0.2s; }
-    .action-btn:hover { background: #2d2d44; }
+    .banner p { color: #aaa; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .stat { background: #1a1a2e; padding: 16px; border-radius: 10px; border: 1px solid #2d2d44; }
+    .stat h4 { color: #888; font-size: 12px; margin-bottom: 6px; }
+    .stat p { font-size: 22px; font-weight: bold; }
+    .quick-actions { margin-bottom: 18px; }
+    .quick-actions h3 { font-size: 16px; margin-bottom: 12px; }
+    .action-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .action-btn { background: #1a1a2e; border: 1px solid #2d2d44; border-radius: 10px; padding: 12px 8px; text-align: center; cursor: pointer; }
     .action-btn.active { background: #6c5ce7; border-color: #6c5ce7; }
-    .action-btn span { display: block; font-size: 24px; margin-bottom: 5px; }
-    .action-btn label { font-size: 11px; color: #aaa; }
-    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a2e; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #2d2d44; }
-    .nav a { color: #666; text-decoration: none; text-align: center; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .action-btn span { display: block; font-size: 20px; margin-bottom: 4px; }
+    .action-btn label { font-size: 10px; color: #aaa; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a2e; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #2d2d44; }
+    .nav a { color: #666; text-decoration: none; text-align: center; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; }
     .nav a.active { color: #6c5ce7; }
-    .nav a span { font-size: 22px; }
+    .nav a span { font-size: 20px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
     .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center; }
     .modal.show { display: flex; }
-    .modal-content { background: #1a1a2e; padding: 25px; border-radius: 16px; width: 90%; max-width: 400px; max-height: 80vh; overflow-y: auto; }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .modal-header h3 { font-size: 20px; }
-    .close-btn { background: none; border: none; color: #888; font-size: 24px; cursor: pointer; }
-    .notification-item { background: #0f0f1a; padding: 15px; border-radius: 10px; margin-bottom: 10px; }
-    .notification-item h4 { font-size: 14px; margin-bottom: 5px; }
-    .notification-item p { font-size: 13px; color: #aaa; }
-    .notification-item small { color: #666; font-size: 11px; }
-    .form-group { margin-bottom: 15px; }
-    .form-group label { display: block; margin-bottom: 5px; font-size: 14px; color: #aaa; }
-    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 12px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; font-size: 14px; }
-    .form-group textarea { height: 80px; resize: none; }
-    .btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    .modal-content { background: #1a1a2e; padding: 20px; border-radius: 14px; width: 90%; max-width: 380px; max-height: 80vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .modal-header h3 { font-size: 18px; }
+    .close-btn { background: none; border: none; color: #888; font-size: 22px; cursor: pointer; }
+    .notification-item { background: #0f0f1a; padding: 12px; border-radius: 8px; margin-bottom: 8px; }
+    .notification-item h4 { font-size: 13px; margin-bottom: 4px; }
+    .notification-item p { font-size: 12px; color: #aaa; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; margin-bottom: 4px; font-size: 13px; color: #aaa; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; font-size: 14px; }
+    .form-group textarea { height: 70px; resize: none; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
     .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; }
-    .btn-secondary { background: #2d2d44; color: white; }
-    .error { color: #e74c3c; font-size: 13px; margin-top: 10px; }
-    .success { color: #2ecc71; font-size: 13px; margin-top: 10px; }
-    .task-list { margin-top: 20px; }
-    .task-item { background: #1a1a2e; padding: 15px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #2d2d44; }
-    .task-info h4 { font-size: 15px; margin-bottom: 4px; }
-    .task-info p { font-size: 13px; color: #888; }
-    .task-reward { color: #2ecc71; font-weight: 600; font-size: 14px; }
-    .task-btn { background: #6c5ce7; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    .task-btn:disabled { background: #2d2d44; color: #666; cursor: not-allowed; }
+    .error { color: #e74c3c; font-size: 12px; margin-top: 8px; }
+    .success { color: #2ecc71; font-size: 12px; margin-top: 8px; }
+    .task-item { background: #1a1a2e; padding: 14px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #2d2d44; }
+    .task-info h4 { font-size: 14px; margin-bottom: 3px; }
+    .task-info p { font-size: 12px; color: #888; }
+    .task-reward { color: #2ecc71; font-weight: 600; font-size: 13px; }
+    .task-btn { background: #6c5ce7; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .task-btn:disabled { background: #2d2d44; color: #666; }
     .task-btn.done { background: #2ecc71; }
   </style>
 </head>
@@ -78,7 +72,7 @@
   <div class="header">
     <div class="logo">ZBYTE</div>
     <div class="header-right">
-      <div class="bell" onclick="openNotifications()">🔔<span class="bell-badge" id="notifBadge" style="display:none;">1</span></div>
+      <div class="bell" onclick="openNotifications()">🔔</div>
       <div class="avatar" id="avatar">U</div>
       <button class="logout" onclick="logout()">Logout</button>
     </div>
@@ -137,15 +131,15 @@
     </div>
 
     <div id="tasksSection" style="display:none;">
-      <h3 style="margin-bottom:15px;">Complete Tasks</h3>
-      <p style="color:#888; margin-bottom:15px;">Complete tasks. Earn rewards. Level up.</p>
-      <div id="tasksList" class="task-list"></div>
+      <h3 style="margin-bottom:12px;">Complete Tasks</h3>
+      <p style="color:#888; margin-bottom:12px; font-size:13px;">Complete tasks. Earn rewards. Level up.</p>
+      <div id="tasksList"></div>
       <p id="tasksError" class="error"></p>
     </div>
 
     <div id="walletSection" style="display:none;">
-      <h3 style="margin-bottom:15px;">Wallet</h3>
-      <div class="stat" style="margin-bottom:20px;">
+      <h3 style="margin-bottom:12px;">Wallet</h3>
+      <div class="stat" style="margin-bottom:15px;">
         <h4>Total Balance</h4>
         <p id="totalBalance">₦0</p>
       </div>
@@ -153,7 +147,7 @@
     </div>
 
     <div id="profileSection" style="display:none;">
-      <h3 style="margin-bottom:15px;">Profile</h3>
+      <h3 style="margin-bottom:12px;">Profile</h3>
       <div class="form-group">
         <label>Name</label>
         <input type="text" id="profileName">
@@ -251,15 +245,11 @@
       xhr.open('GET', '/api/user/me', true);
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            try {
-              currentUser = JSON.parse(xhr.responseText);
-              updateUI();
-            } catch (e) {
-              console.log('Parse error');
-            }
-          }
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            currentUser = JSON.parse(xhr.responseText);
+            updateUI();
+          } catch (e) {}
         }
       };
       xhr.send();
@@ -300,24 +290,29 @@
 
     function loadTasks() {
       var token = localStorage.getItem('token');
-      document.getElementById('tasksError').textContent = '';
+      document.getElementById('tasksError').textContent = 'Loading...';
       var xhr = new XMLHttpRequest();
       xhr.open('GET', '/api/tasks', true);
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
+          document.getElementById('tasksError').textContent = '';
           if (xhr.status === 200) {
             try {
               var tasks = JSON.parse(xhr.responseText);
               var html = '';
-              for (var i = 0; i < tasks.length; i++) {
-                var t = tasks[i];
-                html += '<div class="task-item">';
-                html += '<div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div>';
-                html += '<button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button>';
-                html += '</div>';
+              if (tasks.length === 0) {
+                html = '<p style="color:#888;">No tasks available. Check back later.</p>';
+              } else {
+                for (var i = 0; i < tasks.length; i++) {
+                  var t = tasks[i];
+                  html += '<div class="task-item">';
+                  html += '<div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><span class="task-reward">+₦' + t.reward + '</span></div>';
+                  html += '<button class="task-btn" onclick="completeTask(' + t.id + ', this)">Done</button>';
+                  html += '</div>';
+                }
               }
-              document.getElementById('tasksList').innerHTML = html || '<p style="color:#888;">No tasks available</p>';
+              document.getElementById('tasksList').innerHTML = html;
             } catch (e) {
               document.getElementById('tasksError').textContent = 'Could not load tasks';
             }
@@ -363,6 +358,8 @@
 
     function openNotifications() {
       var token = localStorage.getItem('token');
+      document.getElementById('notifList').innerHTML = '<p style="color:#888;">Loading...</p>';
+      document.getElementById('notifModal').className = 'modal show';
       var xhr = new XMLHttpRequest();
       xhr.open('GET', '/api/notifications', true);
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
@@ -377,7 +374,7 @@
               } else {
                 for (var i = 0; i < notifs.length; i++) {
                   var n = notifs[i];
-                  html += '<div class="notification-item"><h4>' + n.title + '</h4><p>' + n.message + '</p><small>' + new Date(n.date).toLocaleDateString() + '</small></div>';
+                  html += '<div class="notification-item"><h4>' + n.title + '</h4><p>' + n.message + '</p></div>';
                 }
               }
               document.getElementById('notifList').innerHTML = html;
@@ -387,7 +384,6 @@
           } else {
             document.getElementById('notifList').innerHTML = '<p class="error">Failed to load</p>';
           }
-          document.getElementById('notifModal').className = 'modal show';
         }
       };
       xhr.send();
