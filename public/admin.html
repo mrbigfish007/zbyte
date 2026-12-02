@@ -19,17 +19,23 @@
     .error { color: #ff6b6b; margin-top: 10px; }
     .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
     .card h3 { margin-bottom: 15px; }
-    table { width: 100%; border-collapse: collapse; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
-    th { background: #f9f9f9; }
-    .btn { padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; margin-right: 5px; }
+    th { background: #f9f9f9; font-weight: 600; }
+    .btn { padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; margin-right: 5px; font-size: 13px; }
     .btn-danger { background: #ff6b6b; color: white; }
     .btn-success { background: #51cf66; color: white; }
     .btn-primary { background: #339af0; color: white; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 20px; }
-    .stat { background: white; padding: 20px; border-radius: 10px; text-align: center; }
-    .stat h4 { color: #666; font-size: 14px; }
-    .stat p { font-size: 28px; font-weight: bold; color: #1a1a2e; }
+    .btn-warning { background: #fcc419; color: #333; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .stat { background: white; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .stat h4 { color: #666; font-size: 13px; margin-bottom: 5px; }
+    .stat p { font-size: 24px; font-weight: bold; color: #1a1a2e; }
+    .actions { margin-bottom: 15px; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+    .badge-success { background: #d3f9d8; color: #2b8a3e; }
+    .badge-warning { background: #fff3bf; color: #e67700; }
+    .badge-danger { background: #ffe3e3; color: #c92a2a; }
   </style>
 </head>
 <body>
@@ -49,7 +55,7 @@
     <p>Only the Founder/Admin account can access this panel.</p>
     <input type="email" id="email" placeholder="Email" value="admin@zbyte.com.ng">
     <input type="password" id="password" placeholder="Password">
-    <button onclick="login()">Login as Admin</button>
+    <button type="button" onclick="doLogin()">Login as Admin</button>
     <div id="loginError" class="error"></div>
   </div>
 
@@ -67,192 +73,240 @@
         <h4>Pending Withdrawals</h4>
         <p id="pendingWithdrawals">0</p>
       </div>
+      <div class="stat">
+        <h4>Total Task Wallet</h4>
+        <p id="totalTaskWallet">₦0</p>
+      </div>
+      <div class="stat">
+        <h4>Total Referral Wallet</h4>
+        <p id="totalReferralWallet">₦0</p>
+      </div>
     </div>
 
     <div class="card">
       <h3>Users</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Phone</th>
-            <th>Membership</th>
-            <th>Task Wallet</th>
-            <th>Referral Wallet</th>
-            <th>Paid</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="usersTable"></tbody>
-      </table>
+      <div class="actions">
+        <button class="btn btn-success" onclick="autoApprove()">Auto Approve All Withdrawals</button>
+        <button class="btn btn-warning" onclick="deductFee()">Run Monthly Fee (₦5,000)</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Membership</th>
+              <th>Task Wallet</th>
+              <th>Referral Wallet</th>
+              <th>Paid</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="usersTable"></tbody>
+        </table>
+      </div>
     </div>
 
     <div class="card">
       <h3>Withdrawals</h3>
-      <button class="btn btn-success" onclick="autoApprove()">Auto Approve All</button>
-      <button class="btn btn-primary" onclick="deductFee()">Run Monthly Fee (₦5,000)</button>
-      <table style="margin-top:15px;">
-        <thead>
-          <tr>
-            <th>User</th>
-            <th>Amount</th>
-            <th>Bank</th>
-            <th>Account</th>
-            <th>Status</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody id="withdrawalsTable"></tbody>
-      </table>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>User Email</th>
+              <th>Amount</th>
+              <th>Bank Name</th>
+              <th>Account Number</th>
+              <th>Account Name</th>
+              <th>Status</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="withdrawalsTable"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
   <script>
-    const token = localStorage.getItem('token');
-    if (token) checkAuth();
-
-    async function login() {
-      const email = document.getElementById('email').value;
-      const password = document.getElementById('password').value;
-      document.getElementById('loginError').textContent = '';
+    function doLogin() {
+      var email = document.getElementById('email').value;
+      var password = document.getElementById('password').value;
+      document.getElementById('loginError').textContent = 'Logging in...';
       
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        if (data.token) {
-          localStorage.setItem('token', data.token);
-          checkAuth();
-        } else {
-          document.getElementById('loginError').textContent = data.error || 'Login failed';
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/auth/login', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            try {
+              var data = JSON.parse(xhr.responseText);
+              if (data.token) {
+                localStorage.setItem('token', data.token);
+                showAdmin();
+              } else {
+                document.getElementById('loginError').textContent = data.error || 'Login failed';
+              }
+            } catch (e) {
+              document.getElementById('loginError').textContent = 'Invalid response';
+            }
+          } else {
+            document.getElementById('loginError').textContent = 'Error: ' + xhr.status;
+          }
         }
-      } catch (e) {
-        document.getElementById('loginError').textContent = 'Server error';
-      }
+      };
+      xhr.send(JSON.stringify({ email: email, password: password }));
     }
 
-    async function checkAuth() {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-      
-      try {
-        const res = await fetch('/api/user/me', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
-        const user = await res.json();
-        if (user.isAdmin) {
-          document.getElementById('loginSection').style.display = 'none';
-          document.getElementById('adminSection').style.display = 'block';
-          loadUsers();
-          loadWithdrawals();
-        } else {
-          localStorage.removeItem('token');
-          document.getElementById('loginError').textContent = 'Not an admin';
-        }
-      } catch (e) {
-        localStorage.removeItem('token');
-      }
-    }
-
-    async function loadUsers() {
-      const token = localStorage.getItem('token');
-      try {
-        const res = await fetch('/api/admin/users', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
-        const users = await res.json();
-        document.getElementById('totalUsers').textContent = users.length;
-        document.getElementById('activeMembers').textContent = users.filter(u => u.paid).length;
-        document.getElementById('usersTable').innerHTML = users.map(u => `
-          <tr>
-            <td>${u.name || '-'}</td>
-            <td>${u.email}</td>
-            <td>${u.phone || '-'}</td>
-            <td>${u.membership || 'free'}</td>
-            <td>₦${u.taskWallet || 0}</td>
-            <td>₦${u.referralWallet || 0}</td>
-            <td>${u.paid ? 'Yes' : 'No'}</td>
-            <td>
-              \( {!u.paid ? `<button class="btn btn-success" onclick="activateUser(' \){u.email}')">Activate</button>` : ''}
-              \( {!u.isAdmin ? `<button class="btn btn-danger" onclick="deleteUser(' \){u.email}')">Delete</button>` : ''}
-            </td>
-          </tr>
-        `).join('');
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    async function loadWithdrawals() {
-      const token = localStorage.getItem('token');
-      try {
-        const res = await fetch('/api/admin/withdrawals', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
-        const withdrawals = await res.json();
-        document.getElementById('pendingWithdrawals').textContent = withdrawals.filter(w => w.status === 'pending').length;
-        document.getElementById('withdrawalsTable').innerHTML = withdrawals.map(w => `
-          <tr>
-            <td>${w.userId || '-'}</td>
-            <td>₦${w.amount || 0}</td>
-            <td>${w.bankName || '-'}</td>
-            <td>${w.accountNumber || '-'}</td>
-            <td>${w.status || 'pending'}</td>
-            <td>${w.date ? new Date(w.date).toLocaleDateString() : '-'}</td>
-          </tr>
-        `).join('');
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    async function activateUser(email) {
-      const token = localStorage.getItem('token');
-      await fetch('/api/admin/activate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ email })
-      });
+    function showAdmin() {
+      document.getElementById('loginSection').style.display = 'none';
+      document.getElementById('adminSection').style.display = 'block';
       loadUsers();
-    }
-
-    async function deleteUser(email) {
-      if (!confirm('Delete this user?')) return;
-      const token = localStorage.getItem('token');
-      await fetch('/api/admin/delete-user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ email })
-      });
-      loadUsers();
-    }
-
-    async function autoApprove() {
-      const token = localStorage.getItem('token');
-      await fetch('/api/admin/auto-approve', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
       loadWithdrawals();
     }
 
-    async function deductFee() {
-      if (!confirm('Deduct ₦5,000 from all active users?')) return;
-      const token = localStorage.getItem('token');
-      await fetch('/api/admin/deduct-fee', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
-      loadUsers();
+    function loadUsers() {
+      var token = localStorage.getItem('token');
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/admin/users', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            var users = JSON.parse(xhr.responseText);
+            var totalTask = 0;
+            var totalReferral = 0;
+            var active = 0;
+            var html = '';
+            for (var i = 0; i < users.length; i++) {
+              var u = users[i];
+              totalTask += u.taskWallet || 0;
+              totalReferral += u.referralWallet || 0;
+              if (u.paid) active++;
+              html += '<tr>';
+              html += '<td>' + (u.name || '-') + '</td>';
+              html += '<td>' + u.email + '</td>';
+              html += '<td>' + (u.phone || '-') + '</td>';
+              html += '<td>' + (u.membership || 'free') + '</td>';
+              html += '<td>₦' + (u.taskWallet || 0).toLocaleString() + '</td>';
+              html += '<td>₦' + (u.referralWallet || 0).toLocaleString() + '</td>';
+              html += '<td>' + (u.paid ? '<span class="badge badge-success">Yes</span>' : '<span class="badge badge-danger">No</span>') + '</td>';
+              html += '<td>';
+              if (!u.paid) html += '<button class="btn btn-success" onclick="activateUser(\'' + u.email + '\')">Activate</button>';
+              if (!u.isAdmin) html += '<button class="btn btn-danger" onclick="deleteUser(\'' + u.email + '\')">Delete</button>';
+              html += '</td></tr>';
+            }
+            document.getElementById('usersTable').innerHTML = html;
+            document.getElementById('totalUsers').textContent = users.length;
+            document.getElementById('activeMembers').textContent = active;
+            document.getElementById('totalTaskWallet').textContent = '₦' + totalTask.toLocaleString();
+            document.getElementById('totalReferralWallet').textContent = '₦' + totalReferral.toLocaleString();
+          } catch (e) {
+            console.error(e);
+          }
+        }
+      };
+      xhr.send();
+    }
+
+    function loadWithdrawals() {
+      var token = localStorage.getItem('token');
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/admin/withdrawals', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            var withdrawals = JSON.parse(xhr.responseText);
+            var pending = 0;
+            var html = '';
+            for (var i = 0; i < withdrawals.length; i++) {
+              var w = withdrawals[i];
+              if (w.status === 'pending') pending++;
+              var statusBadge = w.status === 'approved' ? 'badge-success' : (w.status === 'pending' ? 'badge-warning' : 'badge-danger');
+              html += '<tr>';
+              html += '<td>' + (w.userId || '-') + '</td>';
+              html += '<td>₦' + (w.amount || 0).toLocaleString() + '</td>';
+              html += '<td>' + (w.bankName || '-') + '</td>';
+              html += '<td>' + (w.accountNumber || '-') + '</td>';
+              html += '<td>' + (w.accountName || '-') + '</td>';
+              html += '<td><span class="badge ' + statusBadge + '">' + (w.status || 'pending') + '</span></td>';
+              html += '<td>' + (w.date ? new Date(w.date).toLocaleDateString() : '-') + '</td>';
+              html += '</tr>';
+            }
+            document.getElementById('withdrawalsTable').innerHTML = html;
+            document.getElementById('pendingWithdrawals').textContent = pending;
+          } catch (e) {
+            console.error(e);
+          }
+        }
+      };
+      xhr.send();
+    }
+
+    function activateUser(email) {
+      var token = localStorage.getItem('token');
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/admin/activate', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) loadUsers();
+      };
+      xhr.send(JSON.stringify({ email: email }));
+    }
+
+    function deleteUser(email) {
+      if (!confirm('Delete this user?')) return;
+      var token = localStorage.getItem('token');
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/admin/delete-user', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) loadUsers();
+      };
+      xhr.send(JSON.stringify({ email: email }));
+    }
+
+    function autoApprove() {
+      var token = localStorage.getItem('token');
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/admin/auto-approve', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          alert('All pending withdrawals approved');
+          loadWithdrawals();
+        }
+      };
+      xhr.send();
+    }
+
+    function deductFee() {
+      if (!confirm('Deduct ₦5,000 from all active users with sufficient balance?')) return;
+      var token = localStorage.getItem('token');
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/admin/deduct-fee', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          alert('Monthly fee deducted');
+          loadUsers();
+        }
+      };
+      xhr.send();
     }
 
     function logout() {
       localStorage.removeItem('token');
       location.reload();
+    }
+
+    if (localStorage.getItem('token')) {
+      showAdmin();
     }
   </script>
 </body>
