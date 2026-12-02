@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZBYTE Wallet</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: white; min-height: 100vh; padding-bottom: 70px; }
+    .header { padding: 15px 20px; background: #0f0f1a; }
+    .logo { font-size: 22px; font-weight: bold; color: #6c5ce7; }
+    .container { padding: 15px 20px; max-width: 600px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 20px; }
+    .wallet-card { background: #1a1a2e; padding: 20px; border-radius: 12px; margin-bottom: 15px; border: 1px solid #2d2d44; }
+    .wallet-card h3 { font-size: 14px; color: #888; margin-bottom: 8px; }
+    .wallet-card p { font-size: 28px; font-weight: bold; }
+    .wallet-card small { color: #888; font-size: 12px; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    .btn-primary { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; }
+    .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center; }
+    .modal.show { display: flex; }
+    .modal-content { background: #1a1a2e; padding: 20px; border-radius: 14px; width: 90%; max-width: 380px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .close-btn { background: none; border: none; color: #888; font-size: 22px; cursor: pointer; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; margin-bottom: 4px; font-size: 13px; color: #aaa; }
+    .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; font-size: 14px; }
+    .error { color: #e74c3c; font-size: 12px; margin-top: 8px; }
+    .success { color: #2ecc71; font-size: 12px; margin-top: 8px; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a2e; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #2d2d44; }
+    .nav a { color: #666; text-decoration: none; text-align: center; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; }
+    .nav a.active { color: #6c5ce7; }
+    .nav a span { font-size: 20px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">ZBYTE</div>
+  </div>
+  <div class="container">
+    <h1>Wallet</h1>
+    <div class="wallet-card">
+      <h3>Task Wallet</h3>
+      <p id="taskWallet">₦0</p>
+      <small>Minimum withdrawal: ₦50,000</small>
+      <button class="btn btn-primary" onclick="openWithdraw('task')">Withdraw</button>
+    </div>
+    <div class="wallet-card">
+      <h3>Referral Wallet</h3>
+      <p id="referralWallet">₦0</p>
+      <small>Minimum withdrawal: ₦10,000</small>
+      <button class="btn btn-primary" onclick="openWithdraw('referral')">Withdraw</button>
+    </div>
+  </div>
+  <div class="nav">
+    <a href="/dashboard.html"><span>🏠</span>Home</a>
+    <a href="/tasks.html"><span>📋</span>Tasks</a>
+    <a href="/wallet.html" class="active"><span>💰</span>Wallet</a>
+    <a href="/profile.html"><span>👤</span>Profile</a>
+  </div>
+  <div class="modal" id="withdrawModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Withdraw</h3>
+        <button class="close-btn" onclick="closeModal()">×</button>
+      </div>
+      <div class="form-group">
+        <label>Amount</label>
+        <input type="number" id="withdrawAmount" placeholder="Enter amount">
+      </div>
+      <div class="form-group">
+        <label>Bank Name</label>
+        <input type="text" id="withdrawBank" placeholder="e.g. Opay">
+      </div>
+      <div class="form-group">
+        <label>Account Number</label>
+        <input type="text" id="withdrawAccount" placeholder="Enter account number">
+      </div>
+      <div class="form-group">
+        <label>Account Name</label>
+        <input type="text" id="withdrawName" placeholder="Enter account name">
+      </div>
+      <button class="btn btn-primary" onclick="submitWithdraw()">Submit</button>
+      <p id="withdrawMsg"></p>
+    </div>
+  </div>
+  <script>
+    var currentWallet = 'task';
+    function loadWallet() {
+      var token = localStorage.getItem('token');
+      if (!token) { window.location.href = '/login.html'; return; }
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/user/me', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            var user = JSON.parse(xhr.responseText);
+            document.getElementById('taskWallet').textContent = '₦' + (user.taskWallet || 0).toLocaleString();
+            document.getElementById('referralWallet').textContent = '₦' + (user.referralWallet || 0).toLocaleString();
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+    function openWithdraw(type) {
+      currentWallet = type;
+      document.getElementById('withdrawModal').className = 'modal show';
+      document.getElementById('withdrawMsg').textContent = '';
+    }
+    function closeModal() {
+      document.getElementById('withdrawModal').className = 'modal';
+    }
+    function submitWithdraw() {
+      var token = localStorage.getItem('token');
+      var amount = parseFloat(document.getElementById('withdrawAmount').value);
+      var minAmount = currentWallet === 'referral' ? 10000 : 50000;
+      if (amount < minAmount) {
+        document.getElementById('withdrawMsg').className = 'error';
+        document.getElementById('withdrawMsg').textContent = 'Minimum is ₦' + minAmount.toLocaleString();
+        return;
+      }
+      var data = {
+        walletType: currentWallet,
+        amount: amount,
+        bankName: document.getElementById('withdrawBank').value,
+        accountNumber: document.getElementById('withdrawAccount').value,
+        accountName: document.getElementById('withdrawName').value
+      };
+      if (!data.bankName || !data.accountNumber || !data.accountName) {
+        document.getElementById('withdrawMsg').className = 'error';
+        document.getElementById('withdrawMsg').textContent = 'Fill all fields';
+        return;
+      }
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/withdraw', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          try {
+            var res = JSON.parse(xhr.responseText);
+            if (xhr.status === 200) {
+              document.getElementById('withdrawMsg').className = 'success';
+              document.getElementById('withdrawMsg').textContent = 'Withdrawal submitted!';
+              loadWallet();
+            } else {
+              document.getElementById('withdrawMsg').className = 'error';
+              document.getElementById('withdrawMsg').textContent = res.error || 'Failed';
+            }
+          } catch (e) {
+            document.getElementById('withdrawMsg').className = 'error';
+            document.getElementById('withdrawMsg').textContent = 'Error';
+          }
+        }
+      };
+      xhr.send(JSON.stringify(data));
+    }
+    loadWallet();
+  </script>
+</body>
+</html>
