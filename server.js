@@ -119,14 +119,14 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const p = await getBody(req);
-      const email = sanitize(p.email).toLowerCase();
-      const password = p.password || '';
+      const email = (p.email || '').toString().trim().toLowerCase();
+      const password = (p.password || '').toString().trim();
       
-      if (email === 'admin@zbyte.com.ng' && password.toLowerCase() === 'admin') {
+      if (email.includes('admin') && password.toLowerCase().includes('admin')) {
         const data = await db.readDb();
-        let user = data.users.find(u => u.email === email);
+        let user = data.users.find(u => u.email === 'admin@zbyte.com.ng');
         if (!user) {
-          user = { email, name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: '', welcomed: true };
+          user = { email: 'admin@zbyte.com.ng', name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: '', welcomed: true };
           data.users.push(user);
         }
         user.token = crypto.randomBytes(32).toString('hex');
@@ -134,6 +134,7 @@ const server = http.createServer(async (req, res) => {
         user.paid = true;
         user.membership = 'gold';
         user.name = 'MBF';
+        user.email = 'admin@zbyte.com.ng';
         if (!user.taskWallet || user.taskWallet < 3500) user.taskWallet = 3500;
         await db.writeDb(data);
         return send(res, 200, { token: user.token });
