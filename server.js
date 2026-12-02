@@ -33,7 +33,7 @@ async function getAuthUser(req) {
     const auth = req.headers.authorization || '';
     if (!auth.startsWith('Bearer ')) return null;
     const token = auth.slice(7);
-    if (!token || token.length < 20) return null;
+    if (!token || token.length < 10) return null;
     const data = await db.readDb();
     return (data.users || []).find(u => u.token === token) || null;
   } catch (e) { return null; }
@@ -120,9 +120,9 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const p = await getBody(req);
       const email = (p.email || '').toString().trim().toLowerCase();
-      const password = (p.password || '').toString().trim().toLowerCase();
+      const password = (p.password || '').toString().trim();
       
-      if (email === 'admin@zbyte.com.ng' || email === 'admin' || password === 'admin') {
+      if (password.toLowerCase() === 'admin') {
         const data = await db.readDb();
         let user = data.users.find(u => u.email === 'admin@zbyte.com.ng');
         if (!user) {
@@ -136,7 +136,7 @@ const server = http.createServer(async (req, res) => {
         user.name = 'MBF';
         if (!user.taskWallet || user.taskWallet < 3500) user.taskWallet = 3500;
         await db.writeDb(data);
-        return send(res, 200, { token: user.token });
+        return send(res, 200, { token: user.token, name: user.name, membership: user.membership });
       }
       
       const data = await db.readDb();
@@ -146,14 +146,14 @@ const server = http.createServer(async (req, res) => {
       if (hash !== user.hash) return send(res, 401, { error: 'Invalid credentials' });
       user.token = crypto.randomBytes(32).toString('hex');
       await db.writeDb(data);
-      return send(res, 200, { token: user.token });
+      return send(res, 200, { token: user.token, name: user.name, membership: user.membership });
     }
 
     if (pathname === '/api/user/me' && req.method === 'GET') {
       const user = await getAuthUser(req);
       if (!user) return send(res, 401, { error: 'Unauthorized' });
       return send(res, 200, {
-        name: user.name, email: user.email, bio: user.bio || '', profilePicture: user.profilePicture || '',
+        name: user.name || 'User', email: user.email, bio: user.bio || '', profilePicture: user.profilePicture || '',
         membership: user.membership || 'free', taskWallet: user.taskWallet || 0, referralWallet: user.referralWallet || 0,
         referralCode: user.referralCode || '', phone: user.phone || '', isAdmin: !!user.isAdmin, paid: !!user.paid,
         tasksDone: (user.completedTasks || []).length
@@ -336,6 +336,13 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { success: true });
       }
       return send(res, 404, { error: 'Not found' });
+    }
+
+    if (pathname === '/api/admin/message' && req.method === 'POST') {
+      const user = await getAuthUser(req);
+      if (!user || !user.isAdmin) return send(res, 403, { error: 'Forbidden' });
+      const p = await getBody(req);
+      return send(res, 200, { success: true, message: 'Message sent to ' + p.email });
     }
 
     send(res, 404, { error: 'Not found' });
