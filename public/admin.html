@@ -1,98 +1,108 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ZBYTE Admin</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: Arial, sans-serif; background: #0f0f1a; color: white; padding: 20px; }
-    h1 { color: #6c5ce7; margin-bottom: 20px; }
-    .login-box { max-width: 400px; margin: 50px auto; background: #1a1a2e; padding: 30px; border-radius: 12px; }
-    input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #2d2d44; border-radius: 8px; background: #0f0f1a; color: white; }
-    button { width: 100%; padding: 12px; background: #6c5ce7; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
-    .user-card { background: #1a1a2e; padding: 20px; border-radius: 12px; margin-bottom: 15px; }
-    .user-card h3 { margin-bottom: 10px; }
-    .user-card p { color: #aaa; margin: 5px 0; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
-    .stat { background: #0f0f1a; padding: 15px; border-radius: 8px; text-align: center; }
-    .stat h4 { color: #888; font-size: 12px; }
-    .stat p { font-size: 20px; font-weight: bold; margin-top: 5px; }
-    #dashboard { display: none; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin – ZBYTE</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#050510;color:#fff;padding:12px;margin:0}
+h1{font-size:1.4rem;margin:0 0 12px}
+h2{font-size:1.1rem;margin:16px 0 8px}
+button{background:#7c3aed;color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;margin:4px;font-size:.85rem}
+button.danger{background:#ef4444}
+button.secondary{background:#334155}
+button.small{padding:6px 10px;font-size:.75rem}
+.card{background:rgba(30,30,60,.7);border:1px solid #333;border-radius:10px;padding:12px;margin-bottom:10px}
+.card p{margin:4px 0;font-size:.85rem}
+.label{color:#a78bfa;font-weight:600}
+.paid-no{color:#f87171}
+.paid-yes{color:#22c55e}
+</style>
 </head>
 <body>
-  <div class="login-box" id="loginBox">
-    <h1>Admin Login</h1>
-    <input type="password" id="password" placeholder="Password">
-    <button onclick="login()">Login</button>
-    <p id="error" style="color:#e74c3c; margin-top:10px;"></p>
-  </div>
+<button class="danger" onclick="doLogout()">Logout</button>
+<h1>Admin Panel</h1>
+<div>
+<button class="secondary" id="autoBtn" onclick="doAuto()">Auto-Approve: OFF</button>
+<button class="danger" onclick="doFee()">Deduct ₦5,000 Fee</button>
+</div>
+<h2>Users</h2>
+<div id="users">Loading...</div>
+<h2>Withdrawals</h2>
+<div id="withdrawals">Loading...</div>
+<script>
+var token = localStorage.getItem('zbyte_token') || localStorage.getItem('token') || '';
+if (!token) window.location.href = '/login.html';
+var autoOn = false;
 
-  <div id="dashboard">
-    <h1>Admin Panel</h1>
-    <div class="user-card" id="adminCard">
-      <h3 id="adminName">MBF</h3>
-      <p>Email: admin@zbyte.com.ng</p>
-      <p>Phone: 09010289211</p>
-      <p>Membership: Gold</p>
-      <p>Status: Active</p>
-      <div class="stats">
-        <div class="stat">
-          <h4>Task Wallet</h4>
-          <p id="taskWallet">₦0</p>
-        </div>
-        <div class="stat">
-          <h4>Referral Wallet</h4>
-          <p id="referralWallet">₦0</p>
-        </div>
-        <div class="stat">
-          <h4>Tasks Done</h4>
-          <p id="tasksDone">0</p>
-        </div>
-        <div class="stat">
-          <h4>Referral Code</h4>
-          <p>ADMIN01</p>
-        </div>
-      </div>
-    </div>
-    <button onclick="logout()" style="background:#e74c3c;">Logout</button>
-  </div>
+function doLogout() {
+  localStorage.clear();
+  window.location.href = '/login.html';
+}
 
-  <script>
-    function login() {
-      var password = document.getElementById('password').value;
-      if (password.toLowerCase() === 'admin') {
-        document.getElementById('loginBox').style.display = 'none';
-        document.getElementById('dashboard').style.display = 'block';
-        loadData();
-      } else {
-        document.getElementById('error').textContent = 'Wrong password';
-      }
-    }
+function loadUsers() {
+  fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } })
+    .then(function(r) { return r.json(); })
+    .then(function(users) {
+      var el = document.getElementById('users');
+      if (!users || !users.length) { el.innerHTML = '<p>No users.</p>'; return; }
+      el.innerHTML = users.map(function(u) {
+        var del = (!u.paid && !u.isAdmin) ? '<button class="danger small" onclick="delUser(\'' + u.email + '\')">Delete</button>' : '';
+        var act = (!u.paid && !u.isAdmin) ? '<button class="small" onclick="activate(\'' + u.email + '\')">Activate</button>' : '';
+        return '<div class="card"><p><span class="label">Name:</span> ' + (u.name||'-') + '</p><p><span class="label">Email:</span> ' + (u.email||'-') + '</p><p><span class="label">Phone:</span> ' + (u.phone||'-') + '</p><p><span class="label">Membership:</span> ' + (u.membership||'free') + '</p><p><span class="label">Task Wallet:</span> ₦' + (u.taskWallet||0) + '</p><p><span class="label">Referral Wallet:</span> ₦' + (u.referralWallet||0) + '</p><p><span class="label">Paid:</span> <span class="' + (u.paid?'paid-yes':'paid-no') + '">' + (u.paid?'Yes':'No') + '</span></p>' + act + del + '</div>';
+      }).join('');
+    })
+    .catch(function() { document.getElementById('users').innerHTML = '<p style="color:#f87171">Error loading. Refresh page.</p>'; });
+}
 
-    function loadData() {
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/api/admin/users', true);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4 && xhr.status === 200) {
-          try {
-            var users = JSON.parse(xhr.responseText);
-            var admin = users[0] || {};
-            document.getElementById('adminName').textContent = admin.name || 'MBF';
-            document.getElementById('taskWallet').textContent = '₦' + (admin.taskWallet || 0).toLocaleString();
-            document.getElementById('referralWallet').textContent = '₦' + (admin.referralWallet || 0).toLocaleString();
-            document.getElementById('tasksDone').textContent = admin.tasksDone || 0;
-          } catch (e) {}
-        }
-      };
-      xhr.send();
-    }
+function loadWithdrawals() {
+  fetch('/api/admin/withdrawals', { headers: { 'Authorization': 'Bearer ' + token } })
+    .then(function(r) { return r.json(); })
+    .then(function(list) {
+      var el = document.getElementById('withdrawals');
+      if (!list || !list.length) { el.innerHTML = '<p>No withdrawals.</p>'; return; }
+      el.innerHTML = list.map(function(w) {
+        return '<div class="card"><p><span class="label">User:</span> ' + (w.userId||'-') + '</p><p><span class="label">Amount:</span> ₦' + (w.amount||0) + '</p><p><span class="label">Bank:</span> ' + (w.bankName||'-') + '</p><p><span class="label">Account:</span> ' + (w.accountNumber||'-') + '</p><p><span class="label">Name:</span> ' + (w.accountName||'-') + '</p><p><span class="label">Status:</span> ' + (w.status||'pending') + '</p></div>';
+      }).join('');
+    })
+    .catch(function() { document.getElementById('withdrawals').innerHTML = '<p style="color:#f87171">Error.</p>'; });
+}
 
-    function logout() {
-      document.getElementById('loginBox').style.display = 'block';
-      document.getElementById('dashboard').style.display = 'none';
-    }
-  </script>
+function delUser(email) {
+  if (!confirm('Delete?')) return;
+  fetch('/api/admin/delete-user', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ email: email }) })
+    .then(function() { loadUsers(); })
+    .catch(function() { alert('Error'); });
+}
+
+function activate(email) {
+  if (!confirm('Activate this user and credit referrer?')) return;
+  fetch('/api/admin/activate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ email: email }) })
+    .then(function() { loadUsers(); })
+    .catch(function() { alert('Error'); });
+}
+
+function doAuto() {
+  autoOn = !autoOn;
+  document.getElementById('autoBtn').textContent = 'Auto-Approve: ' + (autoOn ? 'ON' : 'OFF');
+  if (autoOn) {
+    fetch('/api/admin/auto-approve', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function() { alert('Done'); loadWithdrawals(); })
+      .catch(function() { alert('Error'); });
+  }
+}
+
+function doFee() {
+  if (!confirm('Deduct ₦5,000 from active users?')) return;
+  fetch('/api/admin/deduct-fee', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
+    .then(function(r) { return r.json(); })
+    .then(function(res) { alert('Deducted from ' + (res.count||0) + ' users'); loadUsers(); })
+    .catch(function() { alert('Error'); });
+}
+
+loadUsers();
+loadWithdrawals();
+</script>
 </body>
 </html>
