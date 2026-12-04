@@ -6,6 +6,7 @@ const https = require('https');
 
 const PORT = process.env.PORT || 3000;
 const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || '';
+const THEOREMREACH_API_KEY = '814711df38d74faa18999e5ce2a1';
 
 const rateLimit = new Map();
 function checkRateLimit(ip) {
@@ -161,6 +162,37 @@ const server = http.createServer((req, res) => {
       fs.createReadStream(fullPath).pipe(res);
       return;
     }
+  }
+
+  // ========== THEOREMREACH CALLBACK (ADDED) ==========
+  if (pathname === '/api/theoremreach/callback' && req.method === 'GET') {
+    const userId = url.searchParams.get('user_id') || '';
+    const reward = parseInt(url.searchParams.get('reward') || url.searchParams.get('quantity') || '500', 10);
+    const txId = url.searchParams.get('tx_id') || url.searchParams.get('transaction_id') || '';
+
+    if (userId) {
+      const dbData = readDb();
+      const user = dbData.users.find(u => u.email === userId.toLowerCase() || u.referralCode === userId);
+      if (user) {
+        user.taskWallet = (user.taskWallet || 0) + 500;
+        user.completedTasks = user.completedTasks || [];
+        user.completedTasks.push('survey_' + Date.now());
+        writeDb(dbData);
+        console.log('TheoremReach reward credited: ' + user.email + ' +₦500 (tx: ' + txId + ')');
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('OK');
+    return;
+  }
+
+  // ========== SURVEY LINK (ADDED) ==========
+  if (pathname === '/api/survey/link' && req.method === 'GET') {
+    const user = getAuthUser(req);
+    if (!user) return send(res, 401, { error: 'Unauthorized' });
+    const txId = Date.now().toString();
+    const surveyUrl = `https://theoremreach.com/respondent_entry/direct?api_key=\( {THEOREMREACH_API_KEY}&user_id= \){encodeURIComponent(user.email)}&transaction_id=${txId}`;
+    return send(res, 200, { url: surveyUrl });
   }
 
   let body = '';
