@@ -314,7 +314,7 @@
         const name = user.name || 'User';
         document.getElementById('welcomeName').textContent = name.split(' ')[0];
         const avatar = document.getElementById('avatar');
-        if (user.profilePicture) avatar.innerHTML = `<img src="${user.profilePicture}" alt="Profile" />`;
+        if (user.profilePicture) avatar.innerHTML = '<img src="' + user.profilePicture + '" alt="Profile" />';
         else avatar.textContent = name.charAt(0).toUpperCase();
         updateMembershipBadge(user.membership || 'free');
         const task = user.taskWallet || 0;
@@ -338,19 +338,22 @@
           container.innerHTML = '<p style="color:#94a3b8;">No tasks available right now.</p>';
           return;
         }
-        container.innerHTML = tasks.map(task => {
-          const isDone = completedTaskIds.includes(task.id);
-          return `
-            <div class="task-item">
-              <div>
-                <div style="font-weight:600;">${task.title || 'Task'}</div>
-                <div style="font-size:0.75rem; color:#94a3b8;">${task.description || ''}</div>
-                <div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦${task.reward || 500}</div>
-              </div>
-              <button class="\( {isDone ? 'task-done' : ''}" onclick="completeTask( \){task.id}, this)" \( {isDone ? 'disabled' : ''}> \){isDone ? 'Done ✓' : 'GO →'}</button>
-            </div>
-          `;
-        }).join('');
+        var html = '';
+        for (var i = 0; i < tasks.length; i++) {
+          var task = tasks[i];
+          var isDone = completedTaskIds.indexOf(task.id) !== -1;
+          html += '<div class="task-item">';
+          html += '<div><div style="font-weight:600;">' + (task.title || 'Task') + '</div>';
+          html += '<div style="font-size:0.75rem; color:#94a3b8;">' + (task.description || '') + '</div>';
+          html += '<div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦' + (task.reward || 500) + '</div></div>';
+          if (isDone) {
+            html += '<button class="task-done" disabled>Done ✓</button>';
+          } else {
+            html += '<button onclick="completeTask(' + task.id + ', this)">GO →</button>';
+          }
+          html += '</div>';
+        }
+        container.innerHTML = html;
       } catch (e) { document.getElementById('tasksList').innerHTML = '<p style="color:#f87171;">Could not load tasks.</p>'; }
     }
 
