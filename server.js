@@ -3,10 +3,14 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const https = require('https');
+const { Pool } = require('pg');
 
 const PORT = process.env.PORT || 3000;
 const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || '';
 const THEOREMREACH_API_KEY = '814711df38d74faa18999e5ce2a1';
+const DATABASE_URL = 'postgresql://postgres:takrQQjimfvKIJNptRDtqetURbBNPsdP@postgres.railway.internal:5432/railway';
+
+const pool = new Pool({ connectionString: DATABASE_URL });
 
 const rateLimit = new Map();
 function checkRateLimit(ip) {
@@ -24,27 +28,47 @@ function checkRateLimit(ip) {
   return true;
 }
 
-let data = {
-  users: [],
-  tasks: [
-    { id: 1, title: 'Complete Survey', description: 'Answer a short survey', reward: 500 },
-    { id: 2, title: 'Watch Video', description: 'Watch a 30-second video', reward: 500 },
-    { id: 3, title: 'Share Post', description: 'Share a post on social media', reward: 500 },
-    { id: 4, title: 'App Download', description: 'Download and open an app', reward: 500 },
-    { id: 5, title: 'Product Review', description: 'Write a product review', reward: 500 },
-    { id: 6, title: 'Website Visit', description: 'Visit a website for 60 seconds', reward: 500 },
-    { id: 7, title: 'Sign Up Offer', description: 'Complete a free sign up', reward: 500 }
-  ],
-  withdrawals: [],
-  notifications: []
-};
-
-function readDb() {
-  return data;
-}
-
-function writeDb(newData) {
-  data = newData;
+async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      email TEXT PRIMARY KEY,
+      name TEXT,
+      phone TEXT,
+      salt TEXT,
+      hash TEXT,
+      token TEXT,
+      task_wallet INTEGER DEFAULT 0,
+      referral_wallet INTEGER DEFAULT 0,
+      referral_code TEXT,
+      membership TEXT DEFAULT 'free',
+      bio TEXT,
+      profile_picture TEXT,
+      referred_by TEXT,
+      paid BOOLEAN DEFAULT false,
+      is_admin BOOLEAN DEFAULT false,
+      completed_tasks TEXT DEFAULT '[]',
+      last_task_reset TEXT DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS withdrawals (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      amount INTEGER,
+      bank_name TEXT,
+      account_number TEXT,
+      account_name TEXT,
+      status TEXT DEFAULT 'pending',
+      date TEXT
+    );
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      title TEXT,
+      message TEXT,
+      date TEXT,
+      read BOOLEAN DEFAULT false
+    );
+  `);
+  console.log('Database ready');
 }
 
 function send(res, status, data) {
@@ -61,13 +85,13 @@ function send(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function getAuthUser(req) {
+async function getAuthUser(req) {
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith('Bearer ')) return null;
   const token = auth.slice(7);
   if (!token || token.length < 32) return null;
-  const dbData = readDb();
-  return dbData.users.find(u => u.token === token) || null;
+  const result = await pool.query('SELECT * FROM users WHERE token = $1', [token]);
+  return result.rows[0] || null;
 }
 
 function getReferralReward(membership) {
@@ -78,14 +102,11 @@ function getReferralReward(membership) {
   return 0;
 }
 
-function creditReferrer(dbData, referralCode, membership) {
+async function creditReferrer(referralCode, membership) {
   if (!referralCode || typeof referralCode !== 'string') return;
   const reward = getReferralReward(membership);
   if (reward <= 0) return;
-  const referrer = dbData.users.find(u => u.referralCode === referralCode);
-  if (referrer) {
-    referrer.referralWallet = (referrer.referralWallet || 0) + reward;
-  }
+  await pool.query('UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2', [reward, referralCode]);
 }
 
 function sanitize(str) {
@@ -93,35 +114,21 @@ function sanitize(str) {
   return str.trim().slice(0, 500).replace(/[<>]/g, '');
 }
 
-function ensureAdmin() {
-  const dbData = readDb();
-  dbData.users = dbData.users || [];
-  dbData.tasks = dbData.tasks || [];
-  dbData.withdrawals = dbData.withdrawals || [];
-  dbData.notifications = dbData.notifications || [];
-
+async function ensureAdmin() {
   const adminEmail = 'admin@zbyte.com.ng';
-  let admin = dbData.users.find(u => u.email === adminEmail);
-  if (!admin) {
+  const existing = await pool.query('SELECT * FROM users WHERE email = $1', [adminEmail]);
+  if (existing.rows.length === 0) {
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
-    admin = {
-      email: adminEmail, name: 'MBF', salt, hash, token: null,
-      taskWallet: 0, referralWallet: 0, referralCode: 'ADMIN01',
-      membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: ''
-    };
-    dbData.users.push(admin);
-    writeDb(dbData);
+    await pool.query(`INSERT INTO users (email, name, salt, hash, referral_code, membership, phone, is_admin, paid) 
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [adminEmail, 'MBF', salt, hash, 'ADMIN01', 'gold', '09010289211', true, true]);
+    console.log('Admin created');
   } else {
-    admin.isAdmin = true;
-    admin.membership = 'gold';
-    admin.paid = true;
-    admin.name = 'MBF';
-    if (!admin.lastTaskReset) admin.lastTaskReset = '';
-    writeDb(dbData);
+    await pool.query('UPDATE users SET is_admin = true, membership = $1, paid = true, name = $2 WHERE email = $3',
+      ['gold', 'MBF', adminEmail]);
   }
 }
-ensureAdmin();
 
 function paystackInitialize(email, amount, callback) {
   if (!PAYSTACK_SECRET) return callback(new Error('No Paystack key'));
@@ -140,17 +147,27 @@ function paystackInitialize(email, amount, callback) {
   req.end();
 }
 
-function checkAndResetTasks(user) {
+async function checkAndResetTasks(email) {
   const today = new Date().toISOString().split('T')[0];
-  if (user.lastTaskReset !== today) {
-    user.completedTasks = [];
-    user.lastTaskReset = today;
+  const result = await pool.query('SELECT last_task_reset FROM users WHERE email = $1', [email]);
+  if (result.rows.length > 0 && result.rows[0].last_task_reset !== today) {
+    await pool.query('UPDATE users SET completed_tasks = $1, last_task_reset = $2 WHERE email = $3', ['[]', today, email]);
     return true;
   }
   return false;
 }
 
-const server = http.createServer((req, res) => {
+const tasks = [
+  { id: 1, title: 'Complete Survey', description: 'Answer a short survey', reward: 500 },
+  { id: 2, title: 'Watch Video', description: 'Watch a 30-second video', reward: 500 },
+  { id: 3, title: 'Share Post', description: 'Share a post on social media', reward: 500 },
+  { id: 4, title: 'App Download', description: 'Download and open an app', reward: 500 },
+  { id: 5, title: 'Product Review', description: 'Write a product review', reward: 500 },
+  { id: 6, title: 'Website Visit', description: 'Visit a website for 60 seconds', reward: 500 },
+  { id: 7, title: 'Sign Up Offer', description: 'Complete a free sign up', reward: 500 }
+];
+
+const server = http.createServer(async (req, res) => {
   const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
   if (!checkRateLimit(ip)) {
     return send(res, 429, { error: 'Too many requests' });
@@ -180,16 +197,14 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/theoremreach/callback' && req.method === 'GET') {
     const userId = url.searchParams.get('user_id') || '';
     const txId = url.searchParams.get('tx_id') || url.searchParams.get('transaction_id') || '';
-
     if (userId) {
-      const dbData = readDb();
-      const user = dbData.users.find(u => u.email === userId.toLowerCase() || u.referralCode === userId);
-      if (user) {
-        user.taskWallet = (user.taskWallet || 0) + 500;
-        user.completedTasks = user.completedTasks || [];
-        user.completedTasks.push('survey_' + Date.now());
-        writeDb(dbData);
-        console.log('TheoremReach reward credited: ' + user.email + ' +₦500 (tx: ' + txId + ')');
+      const result = await pool.query('SELECT * FROM users WHERE email = $1 OR referral_code = $1', [userId.toLowerCase()]);
+      if (result.rows.length > 0) {
+        const user = result.rows[0];
+        const completed = JSON.parse(user.completed_tasks || '[]');
+        completed.push('survey_' + Date.now());
+        await pool.query('UPDATE users SET task_wallet = COALESCE(task_wallet, 0) + 500, completed_tasks = $1 WHERE email = $2', [JSON.stringify(completed), user.email]);
+        console.log('TheoremReach reward: ' + user.email + ' +₦500');
       }
     }
     res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -198,10 +213,10 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/survey/link' && req.method === 'GET') {
-    const user = getAuthUser(req);
+    const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
     const txId = Date.now().toString();
-    const surveyUrl = `https://theoremreach.com/respondent_entry/direct?api_key=\( {THEOREMREACH_API_KEY}&user_id= \){encodeURIComponent(user.email)}&transaction_id=${txId}`;
+    const surveyUrl = 'https://theoremreach.com/respondent_entry/direct?api_key=' + THEOREMREACH_API_KEY + '&user_id=' + encodeURIComponent(user.email) + '&transaction_id=' + txId;
     return send(res, 200, { url: surveyUrl });
   }
 
@@ -212,25 +227,18 @@ const server = http.createServer((req, res) => {
   });
 
   if (pathname === '/api/auth/activate' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const { email } = JSON.parse(body);
-        const dbData = readDb();
-        const user = dbData.users.find(u => u.email === sanitize(email).toLowerCase());
-        if (user) {
-          user.paid = true;
-          writeDb(dbData);
-          send(res, 200, { success: true });
-        } else {
-          send(res, 404, { error: 'User not found' });
-        }
+        await pool.query('UPDATE users SET paid = true WHERE email = $1', [sanitize(email).toLowerCase()]);
+        send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
 
   if (pathname === '/api/auth/register' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const parsed = JSON.parse(body);
         const name = sanitize(parsed.name);
@@ -243,64 +251,55 @@ const server = http.createServer((req, res) => {
         if (!name || !email || !password) return send(res, 400, { error: 'Missing fields' });
         if (password.length < 6) return send(res, 400, { error: 'Password too short' });
         if (!email.includes('@')) return send(res, 400, { error: 'Invalid email' });
-        const dbData = readDb();
-        if (dbData.users.find(u => u.email === email)) return send(res, 400, { error: 'Email already registered' });
+        const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
+        if (existing.rows.length > 0) return send(res, 400, { error: 'Email already registered' });
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
-        const newUser = {
-          email, name, phone: phone || '', salt, hash, token: null,
-          taskWallet: 0, referralWallet: 0, referralCode: 'USER' + Date.now().toString().slice(-6),
-          membership: membership || 'free', bio: '', profilePicture: '', referredBy: referral || '',
-          paid: false, completedTasks: [], lastTaskReset: ''
-        };
-        dbData.users.push(newUser);
-        creditReferrer(dbData, referral, membership);
-        writeDb(dbData);
+        const refCode = 'USER' + Date.now().toString().slice(-6);
+        await pool.query(`INSERT INTO users (email, name, phone, salt, hash, referral_code, membership, referred_by, paid) 
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [email, name, phone || '', salt, hash, refCode, membership || 'free', referral || '', false]);
+        await creditReferrer(referral, membership);
         paystackInitialize(email, amount, (err, result) => {
           if (err || !result || !result.status) return send(res, 200, { success: true });
           send(res, 200, { success: true, authorization_url: result.data.authorization_url });
         });
-      } catch (e) { send(res, 500, { error: 'Server error' }); }
+      } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
 
   if (pathname === '/api/auth/login' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const parsed = JSON.parse(body);
         const cleanEmail = sanitize(parsed.email).toLowerCase();
         const password = parsed.password || '';
         
         if (cleanEmail === 'admin@zbyte.com.ng' && password === 'admin') {
-          const dbData = readDb();
-          let user = dbData.users.find(u => u.email === cleanEmail);
+          const result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
+          let user = result.rows[0];
           if (!user) {
-            user = { 
-              email: cleanEmail, name: 'MBF', salt: '', hash: '', token: null, 
-              taskWallet: 0, referralWallet: 0, referralCode: 'ADMIN01', 
-              membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: ''
-            };
-            dbData.users.push(user);
+            await pool.query(`INSERT INTO users (email, name, referral_code, membership, phone, is_admin, paid) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+              [cleanEmail, 'MBF', 'ADMIN01', 'gold', '09010289211', true, true]);
+            const newResult = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
+            user = newResult.rows[0];
           }
-          user.token = crypto.randomBytes(32).toString('hex');
-          user.isAdmin = true;
-          user.membership = 'gold';
-          user.paid = true;
-          user.name = 'MBF';
-          writeDb(dbData);
-          return send(res, 200, { token: user.token, name: user.name, membership: user.membership });
+          const token = crypto.randomBytes(32).toString('hex');
+          await pool.query('UPDATE users SET token = $1, is_admin = true, membership = $2, paid = true, name = $3 WHERE email = $4',
+            [token, 'gold', 'MBF', cleanEmail]);
+          return send(res, 200, { token: token, name: 'MBF', membership: 'gold' });
         }
         
-        const dbData = readDb();
-        const user = dbData.users.find(u => u.email === cleanEmail);
+        const result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
+        const user = result.rows[0];
         if (!user) return send(res, 401, { error: 'Invalid credentials' });
         if (!user.paid) return send(res, 403, { error: 'Payment required. Please complete your membership payment.' });
         const hash = crypto.pbkdf2Sync(password, user.salt || '', 100000, 64, 'sha512').toString('hex');
         if (hash !== user.hash) return send(res, 401, { error: 'Invalid credentials' });
-        user.token = crypto.randomBytes(32).toString('hex');
-        writeDb(dbData);
-        send(res, 200, { token: user.token, name: user.name, membership: user.membership });
+        const token = crypto.randomBytes(32).toString('hex');
+        await pool.query('UPDATE users SET token = $1 WHERE email = $2', [token, cleanEmail]);
+        send(res, 200, { token: token, name: user.name, membership: user.membership });
       } catch (e) { 
         console.error(e);
         send(res, 500, { error: 'Server error' }); 
@@ -310,47 +309,44 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/user/me' && req.method === 'GET') {
-    const user = getAuthUser(req);
+    const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
-    const dbData = readDb();
-    const u = dbData.users.find(x => x.email === user.email);
-    if (u) {
-      checkAndResetTasks(u);
-      writeDb(dbData);
-    }
+    await checkAndResetTasks(user.email);
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
+    const u = result.rows[0];
+    const completed = JSON.parse(u.completed_tasks || '[]');
     send(res, 200, {
-      name: user.name, email: user.email, bio: user.bio || '',
-      profilePicture: user.profilePicture || '', membership: user.membership || 'free',
-      taskWallet: user.taskWallet || 0, referralWallet: user.referralWallet || 0,
-      referralCode: user.referralCode || '', phone: user.phone || '', isAdmin: !!user.isAdmin,
-      completedTasks: (u ? u.completedTasks : user.completedTasks) || [], paid: !!user.paid,
-      tasksDone: ((u ? u.completedTasks : user.completedTasks) || []).length
+      name: u.name, email: u.email, bio: u.bio || '',
+      profilePicture: u.profile_picture || '', membership: u.membership || 'free',
+      taskWallet: u.task_wallet || 0, referralWallet: u.referral_wallet || 0,
+      referralCode: u.referral_code || '', phone: u.phone || '', isAdmin: !!u.is_admin,
+      completedTasks: completed, paid: !!u.paid,
+      tasksDone: completed.length
     });
     return;
   }
 
   if (pathname === '/api/user/update' && req.method === 'POST') {
-    const user = getAuthUser(req);
+    const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const updates = JSON.parse(body);
-        const dbData = readDb();
-        const u = dbData.users.find(x => x.email === user.email);
-        if (!u) return send(res, 404, { error: 'User not found' });
-        if (updates.name) u.name = sanitize(updates.name);
-        if (updates.bio !== undefined) u.bio = sanitize(updates.bio);
-        if (updates.profilePicture) u.profilePicture = sanitize(updates.profilePicture);
-        if (updates.phone) u.phone = sanitize(updates.phone);
-        if (updates.membership) u.membership = sanitize(updates.membership);
+        if (updates.name) await pool.query('UPDATE users SET name = $1 WHERE email = $2', [sanitize(updates.name), user.email]);
+        if (updates.bio !== undefined) await pool.query('UPDATE users SET bio = $1 WHERE email = $2', [sanitize(updates.bio), user.email]);
+        if (updates.profilePicture) await pool.query('UPDATE users SET profile_picture = $1 WHERE email = $2', [sanitize(updates.profilePicture), user.email]);
+        if (updates.phone) await pool.query('UPDATE users SET phone = $1 WHERE email = $2', [sanitize(updates.phone), user.email]);
+        if (updates.membership) await pool.query('UPDATE users SET membership = $1 WHERE email = $2', [sanitize(updates.membership), user.email]);
         if (updates.password && updates.currentPassword) {
+          const result = await pool.query('SELECT salt, hash FROM users WHERE email = $1', [user.email]);
+          const u = result.rows[0];
           const hash = crypto.pbkdf2Sync(updates.currentPassword, u.salt || '', 100000, 64, 'sha512').toString('hex');
           if (hash !== u.hash) return send(res, 400, { error: 'Wrong current password' });
           if (updates.password.length < 6) return send(res, 400, { error: 'Password too short' });
-          u.salt = crypto.randomBytes(16).toString('hex');
-          u.hash = crypto.pbkdf2Sync(updates.password, u.salt, 100000, 64, 'sha512').toString('hex');
+          const newSalt = crypto.randomBytes(16).toString('hex');
+          const newHash = crypto.pbkdf2Sync(updates.password, newSalt, 100000, 64, 'sha512').toString('hex');
+          await pool.query('UPDATE users SET salt = $1, hash = $2 WHERE email = $3', [newSalt, newHash, user.email]);
         }
-        writeDb(dbData);
         send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
@@ -358,84 +354,77 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/tasks' && req.method === 'GET') {
-    const user = getAuthUser(req);
-    const dbData = readDb();
-    if (user) {
-      const u = dbData.users.find(x => x.email === user.email);
-      if (u) {
-        checkAndResetTasks(u);
-        writeDb(dbData);
-      }
-    }
+    const user = await getAuthUser(req);
+    if (user) await checkAndResetTasks(user.email);
     const membership = user ? (user.membership || 'free').toLowerCase() : 'gold';
-    let limit = 0;
+    let limit = 7;
     if (membership.includes('gold')) limit = 7;
     else if (membership.includes('silver')) limit = 4;
     else if (membership.includes('premium')) limit = 2;
-    else limit = 7;
-    const tasks = (dbData.tasks || []).slice(0, limit);
-    send(res, 200, tasks);
+    send(res, 200, tasks.slice(0, limit));
     return;
   }
 
   if (pathname === '/api/tasks/complete' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const { taskId } = JSON.parse(body);
-        const dbData = readDb();
-        const u = dbData.users.find(x => x.email === 'admin@zbyte.com.ng');
-        if (!u) return send(res, 404, { error: 'User not found' });
-        checkAndResetTasks(u);
-        const task = (dbData.tasks || []).find(t => t.id === taskId);
+        const user = await getAuthUser(req);
+        if (!user) return send(res, 401, { error: 'Unauthorized' });
+        await checkAndResetTasks(user.email);
+        const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
+        const u = result.rows[0];
+        const task = tasks.find(t => t.id === taskId);
         if (!task) return send(res, 404, { error: 'Task not found' });
-        u.completedTasks = u.completedTasks || [];
-        if (u.completedTasks.includes(taskId)) {
+        const completed = JSON.parse(u.completed_tasks || '[]');
+        if (completed.includes(taskId)) {
           return send(res, 400, { error: 'Already completed today' });
         }
-        u.completedTasks.push(taskId);
-        u.taskWallet = (u.taskWallet || 0) + (task.reward || 500);
-        writeDb(dbData);
-        send(res, 200, { success: true, reward: task.reward || 500, taskWallet: u.taskWallet, tasksDone: u.completedTasks.length });
-      } catch (e) { send(res, 500, { error: 'Server error' }); }
+        completed.push(taskId);
+        const newWallet = (u.task_wallet || 0) + (task.reward || 500);
+        await pool.query('UPDATE users SET completed_tasks = $1, task_wallet = $2 WHERE email = $3',
+          [JSON.stringify(completed), newWallet, user.email]);
+        send(res, 200, { success: true, reward: task.reward || 500, taskWallet: newWallet, tasksDone: completed.length });
+      } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
 
   if (pathname === '/api/notifications' && req.method === 'GET') {
-    const user = getAuthUser(req);
-    const dbData = readDb();
+    const user = await getAuthUser(req);
     const welcome = [{ id: 'welcome', title: 'Welcome to ZBYTE!', message: 'Start earning by completing tasks. Good luck!', date: new Date().toISOString(), read: false }];
-    const userNotifs = user ? (dbData.notifications || []).filter(n => n.userId === user.email) : [];
+    if (!user) return send(res, 200, welcome);
+    const result = await pool.query('SELECT * FROM notifications WHERE user_id = $1 ORDER BY date DESC', [user.email]);
+    const userNotifs = result.rows.map(n => ({ id: n.id, title: n.title, message: n.message, date: n.date, read: n.read }));
     send(res, 200, welcome.concat(userNotifs));
     return;
   }
 
   if (pathname === '/api/withdraw' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const parsed = JSON.parse(body);
+        const user = await getAuthUser(req);
+        if (!user) return send(res, 401, { error: 'Unauthorized' });
         const walletType = sanitize(parsed.walletType);
         const amount = parseFloat(parsed.amount);
         const bankName = sanitize(parsed.bankName);
         const accountNumber = sanitize(parsed.accountNumber);
         const accountName = sanitize(parsed.accountName);
-        const dbData = readDb();
-        const u = dbData.users.find(x => x.email === 'admin@zbyte.com.ng');
-        if (!u) return send(res, 400, { error: 'User not found' });
         if (!amount || amount <= 0) return send(res, 400, { error: 'Invalid amount' });
-        const balance = walletType === 'referral' ? (u.referralWallet || 0) : (u.taskWallet || 0);
+        const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
+        const u = result.rows[0];
+        const balance = walletType === 'referral' ? (u.referral_wallet || 0) : (u.task_wallet || 0);
         const minAmount = walletType === 'referral' ? 10000 : 50000;
         if (amount < minAmount) return send(res, 400, { error: 'Minimum is ₦' + minAmount.toLocaleString() });
         if (amount > balance) return send(res, 400, { error: 'Insufficient balance' });
-        if (walletType === 'referral') u.referralWallet = (u.referralWallet || 0) - amount;
-        else u.taskWallet = (u.taskWallet || 0) - amount;
-        dbData.withdrawals = dbData.withdrawals || [];
-        dbData.withdrawals.push({ 
-          id: Date.now().toString(),
-          userId: u.email, amount, bankName, accountNumber, accountName, 
-          status: 'pending', date: new Date().toISOString() 
-        });
-        writeDb(dbData);
+        if (walletType === 'referral') {
+          await pool.query('UPDATE users SET referral_wallet = referral_wallet - $1 WHERE email = $2', [amount, user.email]);
+        } else {
+          await pool.query('UPDATE users SET task_wallet = task_wallet - $1 WHERE email = $2', [amount, user.email]);
+        }
+        await pool.query('INSERT INTO withdrawals (id, user_id, amount, bank_name, account_number, account_name, status, date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+          [Date.now().toString(), user.email, amount, bankName, accountNumber, accountName, 'pending', new Date().toISOString()]);
         send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
@@ -443,20 +432,14 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/upgrade' && req.method === 'POST') {
-    const user = getAuthUser(req);
+    const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const { membership, amount } = JSON.parse(body);
         paystackInitialize(user.email, parseInt(amount) || 20000, (err, result) => {
           if (err || !result || !result.status) {
             return send(res, 500, { error: 'Payment failed' });
-          }
-          const dbData = readDb();
-          const u = dbData.users.find(x => x.email === user.email);
-          if (u) {
-            u.pendingUpgrade = sanitize(membership);
-            writeDb(dbData);
           }
           send(res, 200, { authorization_url: result.data.authorization_url });
         });
@@ -466,87 +449,63 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/admin/users' && req.method === 'GET') {
-    const dbData = readDb();
-    const users = dbData.users.map(u => ({ 
+    const result = await pool.query('SELECT * FROM users');
+    const users = result.rows.map(u => ({ 
       name: u.name, 
       email: u.email, 
       phone: u.phone || '',
       membership: u.membership, 
-      taskWallet: u.taskWallet || 0, 
-      referralWallet: u.referralWallet || 0, 
-      tasksDone: (u.completedTasks || []).length,
+      taskWallet: u.task_wallet || 0, 
+      referralWallet: u.referral_wallet || 0, 
+      tasksDone: JSON.parse(u.completed_tasks || '[]').length,
       paid: !!u.paid,
-      isAdmin: !!u.isAdmin
+      isAdmin: !!u.is_admin
     }));
     send(res, 200, users);
     return;
   }
 
   if (pathname === '/api/admin/withdrawals' && req.method === 'GET') {
-    const dbData = readDb();
-    send(res, 200, dbData.withdrawals || []);
+    const result = await pool.query('SELECT * FROM withdrawals ORDER BY date DESC');
+    const withdrawals = result.rows.map(w => ({
+      id: w.id, userId: w.user_id, amount: w.amount, bankName: w.bank_name,
+      accountNumber: w.account_number, accountName: w.account_name, status: w.status, date: w.date
+    }));
+    send(res, 200, withdrawals);
     return;
   }
 
   if (pathname === '/api/admin/auto-approve' && req.method === 'POST') {
-    const dbData = readDb();
-    let count = 0;
-    (dbData.withdrawals || []).forEach(w => {
-      if (w.status === 'pending') {
-        w.status = 'approved';
-        count++;
-      }
-    });
-    writeDb(dbData);
-    send(res, 200, { success: true, count });
+    const result = await pool.query("UPDATE withdrawals SET status = 'approved' WHERE status = 'pending' RETURNING id");
+    send(res, 200, { success: true, count: result.rowCount });
     return;
   }
 
   if (pathname === '/api/admin/deduct-fee' && req.method === 'POST') {
-    const dbData = readDb();
-    let totalDeducted = 0;
-    let count = 0;
-    dbData.users.forEach(u => {
-      if (u.membership && u.membership !== 'free' && (u.taskWallet || 0) >= 5000) {
-        u.taskWallet = (u.taskWallet || 0) - 5000;
-        totalDeducted += 5000;
-        count++;
-      }
-    });
-    const admin = dbData.users.find(u => u.email === 'admin@zbyte.com.ng');
-    if (admin) {
-      admin.taskWallet = (admin.taskWallet || 0) + totalDeducted;
-    }
-    writeDb(dbData);
-    send(res, 200, { success: true, count, totalDeducted });
+    const result = await pool.query("UPDATE users SET task_wallet = task_wallet - 5000 WHERE membership != 'free' AND task_wallet >= 5000 RETURNING email");
+    const count = result.rowCount;
+    const totalDeducted = count * 5000;
+    await pool.query("UPDATE users SET task_wallet = task_wallet + $1 WHERE email = 'admin@zbyte.com.ng'", [totalDeducted]);
+    send(res, 200, { success: true, count: count, totalDeducted: totalDeducted });
     return;
   }
 
   if (pathname === '/api/admin/activate' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const { email } = JSON.parse(body);
-        const dbData = readDb();
-        const u = dbData.users.find(x => x.email === sanitize(email).toLowerCase());
-        if (u) {
-          u.paid = true;
-          writeDb(dbData);
-          send(res, 200, { success: true });
-        } else {
-          send(res, 404, { error: 'User not found' });
-        }
+        await pool.query('UPDATE users SET paid = true WHERE email = $1', [sanitize(email).toLowerCase()]);
+        send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
 
   if (pathname === '/api/admin/delete-user' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const { email } = JSON.parse(body);
-        const dbData = readDb();
-        dbData.users = dbData.users.filter(u => u.email !== email || u.isAdmin);
-        writeDb(dbData);
+        await pool.query('DELETE FROM users WHERE email = $1 AND is_admin = false', [email]);
         send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
@@ -554,31 +513,28 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/admin/send-message' && req.method === 'POST') {
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const parsed = JSON.parse(body);
         const target = parsed.target || 'all';
         const title = sanitize(parsed.title);
         const msgBody = sanitize(parsed.body);
         if (!title || !msgBody) return send(res, 400, { error: 'Missing title or body' });
-        const dbData = readDb();
-        dbData.notifications = dbData.notifications || [];
+        let users;
+        if (target === 'all') {
+          const result = await pool.query('SELECT email FROM users');
+          users = result.rows;
+        } else {
+          users = [{ email: target }];
+        }
         let count = 0;
-        const users = target === 'all' ? dbData.users : dbData.users.filter(u => u.email === target);
-        users.forEach(u => {
-          dbData.notifications.push({
-            id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
-            userId: u.email,
-            title: title,
-            message: msgBody,
-            date: new Date().toISOString(),
-            read: false
-          });
+        for (const u of users) {
+          await pool.query('INSERT INTO notifications (id, user_id, title, message, date, read) VALUES ($1, $2, $3, $4, $5, $6)',
+            [Date.now().toString() + Math.random().toString(36).slice(2, 6), u.email, title, msgBody, new Date().toISOString(), false]);
           count++;
-        });
-        writeDb(dbData);
-        send(res, 200, { success: true, count });
-      } catch (e) { send(res, 500, { error: 'Server error' }); }
+        }
+        send(res, 200, { success: true, count: count });
+      } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
@@ -586,4 +542,9 @@ const server = http.createServer((req, res) => {
   send(res, 404, { error: 'Not found' });
 });
 
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+initDb().then(function() { return ensureAdmin(); }).then(function() {
+  server.listen(PORT, function() { console.log('Server running on port ' + PORT); });
+}).catch(function(err) {
+  console.error('Database error:', err);
+  process.exit(1);
+});
