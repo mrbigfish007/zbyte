@@ -1,54 +1,260 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login – ZBYTE</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: #050510; color: #fff; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .card { background: rgba(15,15,35,0.9); border: 1px solid rgba(124,58,237,0.3); border-radius: 20px; padding: 32px 24px; width: 100%; max-width: 400px; }
-    .logo { font-size: 1.8rem; font-weight: 800; text-align: center; background: linear-gradient(135deg,#7c3aed,#3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
-    .subtitle { text-align: center; color: #94a3b8; margin-bottom: 24px; }
-    input { width: 100%; background: rgba(30,30,60,0.6); border: 1px solid rgba(124,58,237,0.3); border-radius: 10px; padding: 14px; color: white; margin-bottom: 12px; font-size: 1rem; }
-    button { width: 100%; background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; border: none; padding: 14px; border-radius: 10px; font-weight: 600; font-size: 1rem; cursor: pointer; }
-    .error { color: #f87171; text-align: center; margin-top: 12px; font-size: 0.9rem; }
-    .link { text-align: center; margin-top: 16px; font-size: 0.85rem; color: #94a3b8; }
-    .link a { color: #a78bfa; text-decoration: none; }
+    body { 
+      font-family: system-ui, -apple-system, sans-serif; 
+      background: #050510; 
+      color: white; 
+      min-height: 100vh; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+    }
+    .container { 
+      width: 100%; 
+      max-width: 400px; 
+      padding: 32px 24px; 
+    }
+    .logo { 
+      font-size: 2.2rem; 
+      font-weight: 800; 
+      text-align: center; 
+      margin-bottom: 8px; 
+      background: linear-gradient(135deg,#7c3aed,#3b82f6); 
+      -webkit-background-clip: text; 
+      -webkit-text-fill-color: transparent; 
+    }
+    .subtitle { 
+      text-align: center; 
+      color: #94a3b8; 
+      margin-bottom: 32px; 
+      font-size: 0.95rem; 
+    }
+    .form-group { 
+      margin-bottom: 16px; 
+    }
+    label { 
+      display: block; 
+      font-size: 0.85rem; 
+      color: #a78bfa; 
+      margin-bottom: 6px; 
+    }
+    input { 
+      width: 100%; 
+      background: rgba(30,30,60,0.6); 
+      border: 1px solid rgba(124,58,237,0.3); 
+      border-radius: 12px; 
+      padding: 14px 16px; 
+      color: white; 
+      font-size: 1rem; 
+      outline: none; 
+    }
+    input:focus { 
+      border-color: #7c3aed; 
+    }
+    input::placeholder { 
+      color: #64748b; 
+    }
+    button { 
+      width: 100%; 
+      background: linear-gradient(135deg,#7c3aed,#4f46e5); 
+      color: white; 
+      border: none; 
+      padding: 16px; 
+      border-radius: 12px; 
+      font-size: 1rem; 
+      font-weight: 600; 
+      cursor: pointer; 
+      margin-top: 8px; 
+    }
+    button:hover { 
+      opacity: 0.9; 
+    }
+    button:disabled { 
+      opacity: 0.6; 
+      cursor: not-allowed; 
+    }
+    .error { 
+      color: #f87171; 
+      text-align: center; 
+      margin-top: 16px; 
+      font-size: 0.9rem; 
+      min-height: 20px; 
+    }
+    .success { 
+      color: #4ade80; 
+      text-align: center; 
+      margin-top: 16px; 
+      font-size: 0.9rem; 
+    }
+    .link { 
+      text-align: center; 
+      margin-top: 24px; 
+      color: #94a3b8; 
+      font-size: 0.9rem; 
+    }
+    .link a { 
+      color: #7c3aed; 
+      text-decoration: none; 
+      font-weight: 600; 
+    }
+    .link a:hover { 
+      text-decoration: underline; 
+    }
+    .divider { 
+      display: flex; 
+      align-items: center; 
+      margin: 24px 0; 
+      color: #64748b; 
+      font-size: 0.8rem; 
+    }
+    .divider::before, 
+    .divider::after { 
+      content: ''; 
+      flex: 1; 
+      height: 1px; 
+      background: rgba(124,58,237,0.2); 
+    }
+    .divider span { 
+      padding: 0 12px; 
+    }
+    .features { 
+      margin-top: 32px; 
+      padding: 16px; 
+      background: rgba(30,30,60,0.4); 
+      border-radius: 12px; 
+      border: 1px solid rgba(124,58,237,0.15); 
+    }
+    .features h4 { 
+      font-size: 0.85rem; 
+      color: #a78bfa; 
+      margin-bottom: 10px; 
+    }
+    .features ul { 
+      list-style: none; 
+      font-size: 0.8rem; 
+      color: #94a3b8; 
+    }
+    .features li { 
+      padding: 4px 0; 
+    }
+    .features li::before { 
+      content: '✓ '; 
+      color: #4ade80; 
+    }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="container">
     <div class="logo">ZBYTE</div>
-    <div class="subtitle">Sign in to your account</div>
+    <p class="subtitle">Login to your account and start earning</p>
+    
     <form id="loginForm">
-      <input type="email" id="email" placeholder="Email" required />
-      <input type="password" id="password" placeholder="Password" required />
-      <button type="submit">Login</button>
-      <div id="error" class="error"></div>
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" placeholder="Enter your email" required />
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="Enter your password" required />
+      </div>
+      <button type="submit" id="submitBtn">Login</button>
     </form>
-    <div class="link">Don't have an account? <a href="/register.html">Sign Up</a></div>
+    
+    <div class="error" id="error"></div>
+    <div class="success" id="success"></div>
+    
+    <div class="divider"><span>or</span></div>
+    
+    <p class="link">Don't have an account? <a href="/register.html">Create Account</a></p>
+    <p class="link" style="margin-top: 8px;"><a href="/">Back to Home</a></p>
+    
+    <div class="features">
+      <h4>Why ZBYTE?</h4>
+      <ul>
+        <li>Earn ₦500 per task</li>
+        <li>Referral rewards up to ₦3,000</li>
+        <li>Fast withdrawals</li>
+        <li>Premium, Silver & Gold plans</li>
+      </ul>
+    </div>
   </div>
+  
   <script>
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    var form = document.getElementById('loginForm');
+    var emailInput = document.getElementById('email');
+    var passwordInput = document.getElementById('password');
+    var errorEl = document.getElementById('error');
+    var successEl = document.getElementById('success');
+    var submitBtn = document.getElementById('submitBtn');
+    
+    form.onsubmit = function(e) {
       e.preventDefault();
-      const errorEl = document.getElementById('error');
+      
+      var email = emailInput.value.trim();
+      var password = passwordInput.value;
+      
       errorEl.textContent = '';
-      const email = document.getElementById('email').value.trim();
-      const password = document.getElementById('password').value;
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Login failed');
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('zbyte_token', data.token);
-        window.location.href = '/dashboard.html';
-      } catch (err) {
-        errorEl.textContent = err.message;
+      successEl.textContent = '';
+      
+      if (!email || !password) {
+        errorEl.textContent = 'Please fill all fields';
+        return;
+      }
+      
+      if (!email.includes('@')) {
+        errorEl.textContent = 'Please enter a valid email';
+        return;
+      }
+      
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Logging in...';
+      
+      fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json' 
+        },
+        body: JSON.stringify({ 
+          email: email, 
+          password: password 
+        })
+      })
+      .then(function(res) { 
+        return res.json(); 
+      })
+      .then(function(result) {
+        if (result.token) {
+          localStorage.setItem('token', result.token);
+          localStorage.setItem('zbyte_token', result.token);
+          localStorage.setItem('userName', result.name || '');
+          localStorage.setItem('membership', result.membership || '');
+          successEl.textContent = 'Login successful! Redirecting...';
+          setTimeout(function() {
+            window.location.href = '/dashboard.html';
+          }, 500);
+        } else {
+          errorEl.textContent = result.error || 'Login failed. Check your credentials.';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Login';
+        }
+      })
+      .catch(function(err) {
+        console.error('Login error:', err);
+        errorEl.textContent = 'Server error. Please try again.';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Login';
+      });
+    };
+    
+    emailInput.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        passwordInput.focus();
       }
     });
   </script>
