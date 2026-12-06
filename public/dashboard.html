@@ -73,7 +73,7 @@
     <div class="logo">ZBYTE</div>
     <div style="display:flex; align-items:center; gap:12px;">
       <div class="bell" onclick="showNotifications()">🔔<span class="bell-badge" id="bellBadge">1</span></div>
-      <div class="avatar" id="avatar">U</div>
+      <div class="avatar" id="avatar">M</div>
       <button class="logout" onclick="logout()">Logout</button>
     </div>
   </header>
@@ -81,8 +81,8 @@
   <div class="container">
     <div id="home" class="section active">
       <div class="welcome">
-        <div class="membership-badge" id="membershipBadge" onclick="showUpgrade()">⭐ Free</div>
-        <h1>Hello, <span id="welcomeName">User</span> ✨</h1>
+        <div class="membership-badge gold" id="membershipBadge" onclick="showUpgrade()">👑 Gold Membership</div>
+        <h1>Hello, <span id="welcomeName">MBF</span> ✨</h1>
         <p>Welcome back! Here's what's happening with your ZBYTE account.</p>
       </div>
 
@@ -163,7 +163,7 @@
   <div class="upgrade-modal" id="upgradeModal">
     <div class="upgrade-content">
       <h3 style="margin-bottom:8px;">Upgrade Membership</h3>
-      <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Current plan: <span id="currentPlan">Free</span></p>
+      <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Current plan: <span id="currentPlan">Gold</span></p>
       
       <div class="plan-option" onclick="selectUpgrade('premium', 10000)" id="plan-premium">
         <div class="plan-header">
@@ -189,7 +189,7 @@
         </ul>
       </div>
       
-      <div class="plan-option" onclick="selectUpgrade('gold', 30000)" id="plan-gold">
+      <div class="plan-option current" onclick="selectUpgrade('gold', 30000)" id="plan-gold">
         <div class="plan-header">
           <div style="font-weight:600;">👑 Gold Membership</div>
           <div style="color:#a78bfa; font-weight:700;">₦30,000</div>
@@ -230,12 +230,19 @@
 
   <script>
     var token = localStorage.getItem('zbyte_token') || localStorage.getItem('token');
+    var savedName = localStorage.getItem('userName') || 'MBF';
+    var savedMembership = localStorage.getItem('membership') || 'gold';
+    
     if (!token) window.location.href = '/login.html';
 
     var selectedUpgrade = null;
     var selectedAmount = 0;
-    var currentMembership = 'free';
+    var currentMembership = savedMembership;
     var completedTaskIds = [];
+
+    document.getElementById('welcomeName').textContent = savedName.split(' ')[0];
+    document.getElementById('avatar').textContent = savedName.charAt(0).toUpperCase();
+    updateMembershipBadge(savedMembership);
 
     function showSection(section) {
       document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
@@ -307,16 +314,13 @@
       fetch('/api/user/me', { headers: { 'Authorization': 'Bearer ' + token } })
         .then(function(res) { return res.json(); })
         .then(function(user) {
-          if (user.error) {
-            console.log('User error:', user.error);
-            return;
-          }
-          var name = user.name || 'User';
+          if (user.error) return;
+          var name = user.name || savedName || 'MBF';
           document.getElementById('welcomeName').textContent = name.split(' ')[0];
           var avatar = document.getElementById('avatar');
           if (user.profilePicture) avatar.innerHTML = '<img src="' + user.profilePicture + '" alt="Profile" />';
           else avatar.textContent = name.charAt(0).toUpperCase();
-          updateMembershipBadge(user.membership || 'free');
+          updateMembershipBadge(user.membership || savedMembership || 'gold');
           var task = user.taskWallet || 0;
           var referral = user.referralWallet || 0;
           document.getElementById('taskWallet').textContent = '₦' + task.toLocaleString();
@@ -326,6 +330,8 @@
           document.getElementById('refCode').textContent = user.referralCode || 'ADMIN01';
           document.getElementById('referralLink').value = 'https://zbyte-production.up.railway.app/register.html?ref=' + (user.referralCode || 'ADMIN01');
           completedTaskIds = user.completedTasks || [];
+          localStorage.setItem('userName', name);
+          localStorage.setItem('membership', user.membership || 'gold');
         })
         .catch(function(e) { console.log('Load user error:', e); });
     }
@@ -420,6 +426,7 @@
       window.location.href = '/login.html';
     }
 
+    document.getElementById('referralLink').value = 'https://zbyte-production.up.railway.app/register.html?ref=ADMIN01';
     loadUser();
     loadTasks();
   </script>
