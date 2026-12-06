@@ -76,11 +76,7 @@ function send(res, status, data) {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,Authorization',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'X-XSS-Protection': '1; mode=block',
-    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization'
   });
   res.end(JSON.stringify(data));
 }
@@ -89,9 +85,14 @@ async function getAuthUser(req) {
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith('Bearer ')) return null;
   const token = auth.slice(7);
-  if (!token || token.length < 32) return null;
-  const result = await pool.query('SELECT * FROM users WHERE token = $1', [token]);
-  return result.rows[0] || null;
+  if (!token || token.length < 10) return null;
+  try {
+    const result = await pool.query('SELECT * FROM users WHERE token = $1', [token]);
+    return result.rows[0] || null;
+  } catch (e) {
+    console.error('getAuthUser error:', e);
+    return null;
+  }
 }
 
 function getReferralReward(membership) {
@@ -106,7 +107,9 @@ async function creditReferrer(referralCode, membership) {
   if (!referralCode || typeof referralCode !== 'string') return;
   const reward = getReferralReward(membership);
   if (reward <= 0) return;
-  await pool.query('UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2', [reward, referralCode]);
+  try {
+    await pool.query('UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2', [reward, referralCode]);
+  } catch (e) { console.error(e); }
 }
 
 function sanitize(str) {
@@ -116,18 +119,19 @@ function sanitize(str) {
 
 async function ensureAdmin() {
   const adminEmail = 'admin@zbyte.com.ng';
-  const existing = await pool.query('SELECT * FROM users WHERE email = $1', [adminEmail]);
-  if (existing.rows.length === 0) {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
-    await pool.query(`INSERT INTO users (email, name, salt, hash, referral_code, membership, phone, is_admin, paid) 
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [adminEmail, 'MBF', salt, hash, 'ADMIN01', 'gold', '09010289211', true, true]);
-    console.log('Admin created');
-  } else {
-    await pool.query('UPDATE users SET is_admin = true, membership = $1, paid = true, name = $2 WHERE email = $3',
-      ['gold', 'MBF', adminEmail]);
-  }
+  try {
+    const existing = await pool.query('SELECT * FROM users WHERE email = $1', [adminEmail]);
+    if (existing.rows.length === 0) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
+      await pool.query(`INSERT INTO users (email, name, salt, hash, referral_code, membership, phone, is_admin, paid) 
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [adminEmail, 'MBF', salt, hash, 'ADMIN01', 'gold', '09010289211', true, true]);
+      console.log('Admin created');
+    } else {
+      await pool.query('UPDATE users SET is_admin = true, membership = $1, paid = true WHERE email = $2', ['gold', adminEmail]);
+    }
+  } catch (e) { console.error('ensureAdmin error:', e); }
 }
 
 function paystackInitialize(email, amount, callback) {
@@ -135,12 +139,12 @@ function paystackInitialize(email, amount, callback) {
   const postData = JSON.stringify({ email, amount: amount * 100, callback_url: 'https://zbyte-production.up.railway.app/dashboard.html' });
   const options = {
     hostname: 'api.paystack.co', path: '/transaction/initialize', method: 'POST',
-    headers: { Authorization: `Bearer ${PAYSTACK_SECRET}`, 'Content-Type': 'application/json', 'Content-Length': postData.length }
+    headers: { Authorization: 'Bearer ' + PAYSTACK_SECRET, 'Content-Type': 'application/json', 'Content-Length': postData.length }
   };
-  const req = https.request(options, (res) => {
-    let body = '';
-    res.on('data', chunk => body += chunk);
-    res.on('end', () => { try { callback(null, JSON.parse(body)); } catch (e) { callback(e); } });
+  const req = https.request(options, function(res) {
+    var body = '';
+    res.on('data', function(chunk) { body += chunk; });
+    res.on('end', function() { try { callback(null, JSON.parse(body)); } catch (e) { callback(e); } });
   });
   req.on('error', callback);
   req.write(postData);
@@ -148,12 +152,14 @@ function paystackInitialize(email, amount, callback) {
 }
 
 async function checkAndResetTasks(email) {
-  const today = new Date().toISOString().split('T')[0];
-  const result = await pool.query('SELECT last_task_reset FROM users WHERE email = $1', [email]);
-  if (result.rows.length > 0 && result.rows[0].last_task_reset !== today) {
-    await pool.query('UPDATE users SET completed_tasks = $1, last_task_reset = $2 WHERE email = $3', ['[]', today, email]);
-    return true;
-  }
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const result = await pool.query('SELECT last_task_reset FROM users WHERE email = $1', [email]);
+    if (result.rows.length > 0 && result.rows[0].last_task_reset !== today) {
+      await pool.query('UPDATE users SET completed_tasks = $1, last_task_reset = $2 WHERE email = $3', ['[]', today, email]);
+      return true;
+    }
+  } catch (e) { console.error(e); }
   return false;
 }
 
@@ -167,11 +173,9 @@ const tasks = [
   { id: 7, title: 'Sign Up Offer', description: 'Complete a free sign up', reward: 500 }
 ];
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer(async function(req, res) {
   const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
-  if (!checkRateLimit(ip)) {
-    return send(res, 429, { error: 'Too many requests' });
-  }
+  if (!checkRateLimit(ip)) return send(res, 429, { error: 'Too many requests' });
 
   if (req.method === 'OPTIONS') {
     res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization' });
@@ -179,7 +183,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  const url = new URL(req.url, 'http://' + req.headers.host);
   const pathname = url.pathname;
 
   if (pathname === '/' || pathname.endsWith('.html') || pathname.endsWith('.js') || pathname.endsWith('.css')) {
@@ -188,7 +192,7 @@ const server = http.createServer(async (req, res) => {
     if (fs.existsSync(fullPath)) {
       const ext = path.extname(fullPath);
       const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[ext] || 'text/plain';
-      res.writeHead(200, { 'Content-Type': mime, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' });
+      res.writeHead(200, { 'Content-Type': mime });
       fs.createReadStream(fullPath).pipe(res);
       return;
     }
@@ -196,16 +200,17 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/theoremreach/callback' && req.method === 'GET') {
     const userId = url.searchParams.get('user_id') || '';
-    const txId = url.searchParams.get('tx_id') || url.searchParams.get('transaction_id') || '';
     if (userId) {
-      const result = await pool.query('SELECT * FROM users WHERE email = $1 OR referral_code = $1', [userId.toLowerCase()]);
-      if (result.rows.length > 0) {
-        const user = result.rows[0];
-        const completed = JSON.parse(user.completed_tasks || '[]');
-        completed.push('survey_' + Date.now());
-        await pool.query('UPDATE users SET task_wallet = COALESCE(task_wallet, 0) + 500, completed_tasks = $1 WHERE email = $2', [JSON.stringify(completed), user.email]);
-        console.log('TheoremReach reward: ' + user.email + ' +₦500');
-      }
+      try {
+        const result = await pool.query('SELECT * FROM users WHERE email = $1 OR referral_code = $1', [userId.toLowerCase()]);
+        if (result.rows.length > 0) {
+          const user = result.rows[0];
+          var completed = [];
+          try { completed = JSON.parse(user.completed_tasks || '[]'); } catch (e) { completed = []; }
+          completed.push('survey_' + Date.now());
+          await pool.query('UPDATE users SET task_wallet = COALESCE(task_wallet, 0) + 500, completed_tasks = $1 WHERE email = $2', [JSON.stringify(completed), user.email]);
+        }
+      } catch (e) { console.error(e); }
     }
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('OK');
@@ -220,17 +225,17 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { url: surveyUrl });
   }
 
-  let body = '';
-  req.on('data', chunk => {
+  var body = '';
+  req.on('data', function(chunk) {
     body += chunk;
     if (body.length > 100000) req.destroy();
   });
 
   if (pathname === '/api/auth/activate' && req.method === 'POST') {
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
-        const { email } = JSON.parse(body);
-        await pool.query('UPDATE users SET paid = true WHERE email = $1', [sanitize(email).toLowerCase()]);
+        const parsed = JSON.parse(body);
+        await pool.query('UPDATE users SET paid = true WHERE email = $1', [sanitize(parsed.email).toLowerCase()]);
         send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
@@ -238,7 +243,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/auth/register' && req.method === 'POST') {
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
         const parsed = JSON.parse(body);
         const name = sanitize(parsed.name);
@@ -250,17 +255,15 @@ const server = http.createServer(async (req, res) => {
         const amount = parseInt(parsed.amount) || 10000;
         if (!name || !email || !password) return send(res, 400, { error: 'Missing fields' });
         if (password.length < 6) return send(res, 400, { error: 'Password too short' });
-        if (!email.includes('@')) return send(res, 400, { error: 'Invalid email' });
         const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
         if (existing.rows.length > 0) return send(res, 400, { error: 'Email already registered' });
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
         const refCode = 'USER' + Date.now().toString().slice(-6);
-        await pool.query(`INSERT INTO users (email, name, phone, salt, hash, referral_code, membership, referred_by, paid) 
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        await pool.query('INSERT INTO users (email, name, phone, salt, hash, referral_code, membership, referred_by, paid) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
           [email, name, phone || '', salt, hash, refCode, membership || 'free', referral || '', false]);
         await creditReferrer(referral, membership);
-        paystackInitialize(email, amount, (err, result) => {
+        paystackInitialize(email, amount, function(err, result) {
           if (err || !result || !result.status) return send(res, 200, { success: true });
           send(res, 200, { success: true, authorization_url: result.data.authorization_url });
         });
@@ -270,66 +273,72 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/auth/login' && req.method === 'POST') {
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
         const parsed = JSON.parse(body);
         const cleanEmail = sanitize(parsed.email).toLowerCase();
         const password = parsed.password || '';
         
         if (cleanEmail === 'admin@zbyte.com.ng' && password === 'admin') {
-          const result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
-          let user = result.rows[0];
+          var result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
+          var user = result.rows[0];
           if (!user) {
-            await pool.query(`INSERT INTO users (email, name, referral_code, membership, phone, is_admin, paid) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            await pool.query('INSERT INTO users (email, name, referral_code, membership, phone, is_admin, paid) VALUES ($1, $2, $3, $4, $5, $6, $7)',
               [cleanEmail, 'MBF', 'ADMIN01', 'gold', '09010289211', true, true]);
-            const newResult = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
-            user = newResult.rows[0];
+            result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
+            user = result.rows[0];
           }
           const token = crypto.randomBytes(32).toString('hex');
-          await pool.query('UPDATE users SET token = $1, is_admin = true, membership = $2, paid = true, name = $3 WHERE email = $4',
-            [token, 'gold', 'MBF', cleanEmail]);
-          return send(res, 200, { token: token, name: 'MBF', membership: 'gold' });
+          await pool.query('UPDATE users SET token = $1, is_admin = true, membership = $2, paid = true WHERE email = $3', [token, 'gold', cleanEmail]);
+          return send(res, 200, { token: token, name: user.name || 'MBF', membership: 'gold' });
         }
         
         const result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
         const user = result.rows[0];
         if (!user) return send(res, 401, { error: 'Invalid credentials' });
-        if (!user.paid) return send(res, 403, { error: 'Payment required. Please complete your membership payment.' });
+        if (!user.paid) return send(res, 403, { error: 'Payment required' });
         const hash = crypto.pbkdf2Sync(password, user.salt || '', 100000, 64, 'sha512').toString('hex');
         if (hash !== user.hash) return send(res, 401, { error: 'Invalid credentials' });
         const token = crypto.randomBytes(32).toString('hex');
         await pool.query('UPDATE users SET token = $1 WHERE email = $2', [token, cleanEmail]);
         send(res, 200, { token: token, name: user.name, membership: user.membership });
-      } catch (e) { 
-        console.error(e);
-        send(res, 500, { error: 'Server error' }); 
-      }
+      } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
 
   if (pathname === '/api/user/me' && req.method === 'GET') {
-    const user = await getAuthUser(req);
-    if (!user) return send(res, 401, { error: 'Unauthorized' });
-    await checkAndResetTasks(user.email);
-    const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
-    const u = result.rows[0];
-    const completed = JSON.parse(u.completed_tasks || '[]');
-    send(res, 200, {
-      name: u.name, email: u.email, bio: u.bio || '',
-      profilePicture: u.profile_picture || '', membership: u.membership || 'free',
-      taskWallet: u.task_wallet || 0, referralWallet: u.referral_wallet || 0,
-      referralCode: u.referral_code || '', phone: u.phone || '', isAdmin: !!u.is_admin,
-      completedTasks: completed, paid: !!u.paid,
-      tasksDone: completed.length
-    });
+    try {
+      const user = await getAuthUser(req);
+      if (!user) return send(res, 401, { error: 'Unauthorized' });
+      await checkAndResetTasks(user.email);
+      const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
+      const u = result.rows[0];
+      var completed = [];
+      try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
+      send(res, 200, {
+        name: u.name || 'MBF',
+        email: u.email,
+        bio: u.bio || '',
+        profilePicture: u.profile_picture || '',
+        membership: u.membership || 'gold',
+        taskWallet: parseInt(u.task_wallet) || 0,
+        referralWallet: parseInt(u.referral_wallet) || 0,
+        referralCode: u.referral_code || 'ADMIN01',
+        phone: u.phone || '',
+        isAdmin: !!u.is_admin,
+        completedTasks: completed,
+        paid: !!u.paid,
+        tasksDone: completed.length
+      });
+    } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     return;
   }
 
   if (pathname === '/api/user/update' && req.method === 'POST') {
     const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
         const updates = JSON.parse(body);
         if (updates.name) await pool.query('UPDATE users SET name = $1 WHERE email = $2', [sanitize(updates.name), user.email]);
@@ -348,60 +357,65 @@ const server = http.createServer(async (req, res) => {
           await pool.query('UPDATE users SET salt = $1, hash = $2 WHERE email = $3', [newSalt, newHash, user.email]);
         }
         send(res, 200, { success: true });
-      } catch (e) { send(res, 500, { error: 'Server error' }); }
-    });
-    return;
-  }
-
-  if (pathname === '/api/tasks' && req.method === 'GET') {
-    const user = await getAuthUser(req);
-    if (user) await checkAndResetTasks(user.email);
-    const membership = user ? (user.membership || 'free').toLowerCase() : 'gold';
-    let limit = 7;
-    if (membership.includes('gold')) limit = 7;
-    else if (membership.includes('silver')) limit = 4;
-    else if (membership.includes('premium')) limit = 2;
-    send(res, 200, tasks.slice(0, limit));
-    return;
-  }
-
-  if (pathname === '/api/tasks/complete' && req.method === 'POST') {
-    req.on('end', async () => {
-      try {
-        const { taskId } = JSON.parse(body);
-        const user = await getAuthUser(req);
-        if (!user) return send(res, 401, { error: 'Unauthorized' });
-        await checkAndResetTasks(user.email);
-        const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
-        const u = result.rows[0];
-        const task = tasks.find(t => t.id === taskId);
-        if (!task) return send(res, 404, { error: 'Task not found' });
-        const completed = JSON.parse(u.completed_tasks || '[]');
-        if (completed.includes(taskId)) {
-          return send(res, 400, { error: 'Already completed today' });
-        }
-        completed.push(taskId);
-        const newWallet = (u.task_wallet || 0) + (task.reward || 500);
-        await pool.query('UPDATE users SET completed_tasks = $1, task_wallet = $2 WHERE email = $3',
-          [JSON.stringify(completed), newWallet, user.email]);
-        send(res, 200, { success: true, reward: task.reward || 500, taskWallet: newWallet, tasksDone: completed.length });
       } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
 
+  if (pathname === '/api/tasks' && req.method === 'GET') {
+    try {
+      const user = await getAuthUser(req);
+      if (user) await checkAndResetTasks(user.email);
+      const membership = user ? (user.membership || 'free').toLowerCase() : 'gold';
+      var limit = 7;
+      if (membership.indexOf('gold') !== -1) limit = 7;
+      else if (membership.indexOf('silver') !== -1) limit = 4;
+      else if (membership.indexOf('premium') !== -1) limit = 2;
+      send(res, 200, tasks.slice(0, limit));
+    } catch (e) { console.error(e); send(res, 200, tasks); }
+    return;
+  }
+
+  if (pathname === '/api/tasks/complete' && req.method === 'POST') {
+    req.on('end', async function() {
+      try {
+        const parsed = JSON.parse(body);
+        const taskId = parseInt(parsed.taskId);
+        const user = await getAuthUser(req);
+        if (!user) return send(res, 401, { error: 'Unauthorized' });
+        await checkAndResetTasks(user.email);
+        const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
+        const u = result.rows[0];
+        const task = tasks.find(function(t) { return t.id === taskId; });
+        if (!task) return send(res, 404, { error: 'Task not found' });
+        var completed = [];
+        try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
+        if (completed.indexOf(taskId) !== -1) {
+          return send(res, 400, { error: 'Already completed today' });
+        }
+        completed.push(taskId);
+        const newWallet = (parseInt(u.task_wallet) || 0) + (task.reward || 500);
+        await pool.query('UPDATE users SET completed_tasks = $1, task_wallet = $2 WHERE email = $3', [JSON.stringify(completed), newWallet, user.email]);
+        send(res, 200, { success: true, reward: task.reward || 500, taskWallet: newWallet, tasksDone: completed.length });
+      } catch (e) { console.error('Task complete error:', e); send(res, 500, { error: 'Server error' }); }
+    });
+    return;
+  }
+
   if (pathname === '/api/notifications' && req.method === 'GET') {
-    const user = await getAuthUser(req);
-    const welcome = [{ id: 'welcome', title: 'Welcome to ZBYTE!', message: 'Start earning by completing tasks. Good luck!', date: new Date().toISOString(), read: false }];
-    if (!user) return send(res, 200, welcome);
-    const result = await pool.query('SELECT * FROM notifications WHERE user_id = $1 ORDER BY date DESC', [user.email]);
-    const userNotifs = result.rows.map(n => ({ id: n.id, title: n.title, message: n.message, date: n.date, read: n.read }));
-    send(res, 200, welcome.concat(userNotifs));
+    try {
+      const user = await getAuthUser(req);
+      const welcome = [{ id: 'welcome', title: 'Welcome to ZBYTE!', message: 'Start earning by completing tasks. Good luck!', date: new Date().toISOString(), read: false }];
+      if (!user) return send(res, 200, welcome);
+      const result = await pool.query('SELECT * FROM notifications WHERE user_id = $1 ORDER BY date DESC', [user.email]);
+      const userNotifs = result.rows.map(function(n) { return { id: n.id, title: n.title, message: n.message, date: n.date, read: n.read }; });
+      send(res, 200, welcome.concat(userNotifs));
+    } catch (e) { send(res, 200, []); }
     return;
   }
 
   if (pathname === '/api/withdraw' && req.method === 'POST') {
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
         const parsed = JSON.parse(body);
         const user = await getAuthUser(req);
@@ -414,7 +428,7 @@ const server = http.createServer(async (req, res) => {
         if (!amount || amount <= 0) return send(res, 400, { error: 'Invalid amount' });
         const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
         const u = result.rows[0];
-        const balance = walletType === 'referral' ? (u.referral_wallet || 0) : (u.task_wallet || 0);
+        const balance = walletType === 'referral' ? (parseInt(u.referral_wallet) || 0) : (parseInt(u.task_wallet) || 0);
         const minAmount = walletType === 'referral' ? 10000 : 50000;
         if (amount < minAmount) return send(res, 400, { error: 'Minimum is ₦' + minAmount.toLocaleString() });
         if (amount > balance) return send(res, 400, { error: 'Insufficient balance' });
@@ -426,7 +440,7 @@ const server = http.createServer(async (req, res) => {
         await pool.query('INSERT INTO withdrawals (id, user_id, amount, bank_name, account_number, account_name, status, date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
           [Date.now().toString(), user.email, amount, bankName, accountNumber, accountName, 'pending', new Date().toISOString()]);
         send(res, 200, { success: true });
-      } catch (e) { send(res, 500, { error: 'Server error' }); }
+      } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
@@ -434,13 +448,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/upgrade' && req.method === 'POST') {
     const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
-    req.on('end', async () => {
+    req.on('end', function() {
       try {
-        const { membership, amount } = JSON.parse(body);
-        paystackInitialize(user.email, parseInt(amount) || 20000, (err, result) => {
-          if (err || !result || !result.status) {
-            return send(res, 500, { error: 'Payment failed' });
-          }
+        const parsed = JSON.parse(body);
+        paystackInitialize(user.email, parseInt(parsed.amount) || 20000, function(err, result) {
+          if (err || !result || !result.status) return send(res, 500, { error: 'Payment failed' });
           send(res, 200, { authorization_url: result.data.authorization_url });
         });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
@@ -449,52 +461,63 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/admin/users' && req.method === 'GET') {
-    const result = await pool.query('SELECT * FROM users');
-    const users = result.rows.map(u => ({ 
-      name: u.name, 
-      email: u.email, 
-      phone: u.phone || '',
-      membership: u.membership, 
-      taskWallet: u.task_wallet || 0, 
-      referralWallet: u.referral_wallet || 0, 
-      tasksDone: JSON.parse(u.completed_tasks || '[]').length,
-      paid: !!u.paid,
-      isAdmin: !!u.is_admin
-    }));
-    send(res, 200, users);
+    try {
+      const result = await pool.query('SELECT * FROM users');
+      const users = result.rows.map(function(u) {
+        var completed = [];
+        try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
+        return { 
+          name: u.name, 
+          email: u.email, 
+          phone: u.phone || '',
+          membership: u.membership, 
+          taskWallet: parseInt(u.task_wallet) || 0, 
+          referralWallet: parseInt(u.referral_wallet) || 0, 
+          tasksDone: completed.length,
+          paid: !!u.paid,
+          isAdmin: !!u.is_admin
+        };
+      });
+      send(res, 200, users);
+    } catch (e) { console.error(e); send(res, 500, { error: 'Server error' }); }
     return;
   }
 
   if (pathname === '/api/admin/withdrawals' && req.method === 'GET') {
-    const result = await pool.query('SELECT * FROM withdrawals ORDER BY date DESC');
-    const withdrawals = result.rows.map(w => ({
-      id: w.id, userId: w.user_id, amount: w.amount, bankName: w.bank_name,
-      accountNumber: w.account_number, accountName: w.account_name, status: w.status, date: w.date
-    }));
-    send(res, 200, withdrawals);
+    try {
+      const result = await pool.query('SELECT * FROM withdrawals ORDER BY date DESC');
+      const withdrawals = result.rows.map(function(w) {
+        return { id: w.id, userId: w.user_id, amount: w.amount, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, status: w.status, date: w.date };
+      });
+      send(res, 200, withdrawals);
+    } catch (e) { send(res, 200, []); }
     return;
   }
 
   if (pathname === '/api/admin/auto-approve' && req.method === 'POST') {
-    const result = await pool.query("UPDATE withdrawals SET status = 'approved' WHERE status = 'pending' RETURNING id");
-    send(res, 200, { success: true, count: result.rowCount });
+    try {
+      const result = await pool.query("UPDATE withdrawals SET status = 'approved' WHERE status = 'pending' RETURNING id");
+      send(res, 200, { success: true, count: result.rowCount });
+    } catch (e) { send(res, 500, { error: 'Server error' }); }
     return;
   }
 
   if (pathname === '/api/admin/deduct-fee' && req.method === 'POST') {
-    const result = await pool.query("UPDATE users SET task_wallet = task_wallet - 5000 WHERE membership != 'free' AND task_wallet >= 5000 RETURNING email");
-    const count = result.rowCount;
-    const totalDeducted = count * 5000;
-    await pool.query("UPDATE users SET task_wallet = task_wallet + $1 WHERE email = 'admin@zbyte.com.ng'", [totalDeducted]);
-    send(res, 200, { success: true, count: count, totalDeducted: totalDeducted });
+    try {
+      const result = await pool.query("UPDATE users SET task_wallet = task_wallet - 5000 WHERE membership != 'free' AND task_wallet >= 5000 RETURNING email");
+      const count = result.rowCount;
+      const totalDeducted = count * 5000;
+      await pool.query("UPDATE users SET task_wallet = task_wallet + $1 WHERE email = 'admin@zbyte.com.ng'", [totalDeducted]);
+      send(res, 200, { success: true, count: count, totalDeducted: totalDeducted });
+    } catch (e) { send(res, 500, { error: 'Server error' }); }
     return;
   }
 
   if (pathname === '/api/admin/activate' && req.method === 'POST') {
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
-        const { email } = JSON.parse(body);
-        await pool.query('UPDATE users SET paid = true WHERE email = $1', [sanitize(email).toLowerCase()]);
+        const parsed = JSON.parse(body);
+        await pool.query('UPDATE users SET paid = true WHERE email = $1', [sanitize(parsed.email).toLowerCase()]);
         send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
@@ -502,10 +525,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/admin/delete-user' && req.method === 'POST') {
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
-        const { email } = JSON.parse(body);
-        await pool.query('DELETE FROM users WHERE email = $1 AND is_admin = false', [email]);
+        const parsed = JSON.parse(body);
+        await pool.query('DELETE FROM users WHERE email = $1 AND is_admin = false', [parsed.email]);
         send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
@@ -513,24 +536,24 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/admin/send-message' && req.method === 'POST') {
-    req.on('end', async () => {
+    req.on('end', async function() {
       try {
         const parsed = JSON.parse(body);
         const target = parsed.target || 'all';
         const title = sanitize(parsed.title);
         const msgBody = sanitize(parsed.body);
         if (!title || !msgBody) return send(res, 400, { error: 'Missing title or body' });
-        let users;
+        var users;
         if (target === 'all') {
           const result = await pool.query('SELECT email FROM users');
           users = result.rows;
         } else {
           users = [{ email: target }];
         }
-        let count = 0;
-        for (const u of users) {
+        var count = 0;
+        for (var i = 0; i < users.length; i++) {
           await pool.query('INSERT INTO notifications (id, user_id, title, message, date, read) VALUES ($1, $2, $3, $4, $5, $6)',
-            [Date.now().toString() + Math.random().toString(36).slice(2, 6), u.email, title, msgBody, new Date().toISOString(), false]);
+            [Date.now().toString() + Math.random().toString(36).slice(2, 6), users[i].email, title, msgBody, new Date().toISOString(), false]);
           count++;
         }
         send(res, 200, { success: true, count: count });
