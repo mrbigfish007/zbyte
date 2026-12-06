@@ -35,7 +35,8 @@ let data = {
     { id: 6, title: 'Website Visit', description: 'Visit a website for 60 seconds', reward: 500 },
     { id: 7, title: 'Sign Up Offer', description: 'Complete a free sign up', reward: 500 }
   ],
-  withdrawals: []
+  withdrawals: [],
+  notifications: []
 };
 
 function readDb() {
@@ -89,7 +90,7 @@ function creditReferrer(dbData, referralCode, membership) {
 
 function sanitize(str) {
   if (typeof str !== 'string') return '';
-  return str.trim().slice(0, 200).replace(/[<>]/g, '');
+  return str.trim().slice(0, 500).replace(/[<>]/g, '');
 }
 
 function ensureAdmin() {
@@ -97,6 +98,7 @@ function ensureAdmin() {
   dbData.users = dbData.users || [];
   dbData.tasks = dbData.tasks || [];
   dbData.withdrawals = dbData.withdrawals || [];
+  dbData.notifications = dbData.notifications || [];
 
   const adminEmail = 'admin@zbyte.com.ng';
   let admin = dbData.users.find(u => u.email === adminEmail);
@@ -400,7 +402,11 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/api/notifications' && req.method === 'GET') {
-    send(res, 200, [{ id: 'welcome', title: 'Welcome to ZBYTE!', message: 'Start earning by completing tasks. Good luck!', date: new Date().toISOString(), read: false }]);
+    const user = getAuthUser(req);
+    const dbData = readDb();
+    const welcome = [{ id: 'welcome', title: 'Welcome to ZBYTE!', message: 'Start earning by completing tasks. Good luck!', date: new Date().toISOString(), read: false }];
+    const userNotifs = user ? (dbData.notifications || []).filter(n => n.userId === user.email) : [];
+    send(res, 200, welcome.concat(userNotifs));
     return;
   }
 
@@ -542,6 +548,36 @@ const server = http.createServer((req, res) => {
         dbData.users = dbData.users.filter(u => u.email !== email || u.isAdmin);
         writeDb(dbData);
         send(res, 200, { success: true });
+      } catch (e) { send(res, 500, { error: 'Server error' }); }
+    });
+    return;
+  }
+
+  if (pathname === '/api/admin/send-message' && req.method === 'POST') {
+    req.on('end', () => {
+      try {
+        const parsed = JSON.parse(body);
+        const target = parsed.target || 'all';
+        const title = sanitize(parsed.title);
+        const msgBody = sanitize(parsed.body);
+        if (!title || !msgBody) return send(res, 400, { error: 'Missing title or body' });
+        const dbData = readDb();
+        dbData.notifications = dbData.notifications || [];
+        let count = 0;
+        const users = target === 'all' ? dbData.users : dbData.users.filter(u => u.email === target);
+        users.forEach(u => {
+          dbData.notifications.push({
+            id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+            userId: u.email,
+            title: title,
+            message: msgBody,
+            date: new Date().toISOString(),
+            read: false
+          });
+          count++;
+        });
+        writeDb(dbData);
+        send(res, 200, { success: true, count });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
     return;
