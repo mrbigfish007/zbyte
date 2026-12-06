@@ -1,108 +1,161 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin – ZBYTE</title>
-<style>
-*{box-sizing:border-box}
-body{font-family:system-ui,sans-serif;background:#050510;color:#fff;padding:12px;margin:0}
-h1{font-size:1.4rem;margin:0 0 12px}
-h2{font-size:1.1rem;margin:16px 0 8px}
-button{background:#7c3aed;color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;margin:4px;font-size:.85rem}
-button.danger{background:#ef4444}
-button.secondary{background:#334155}
-button.small{padding:6px 10px;font-size:.75rem}
-.card{background:rgba(30,30,60,.7);border:1px solid #333;border-radius:10px;padding:12px;margin-bottom:10px}
-.card p{margin:4px 0;font-size:.85rem}
-.label{color:#a78bfa;font-weight:600}
-.paid-no{color:#f87171}
-.paid-yes{color:#22c55e}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZBYTE Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #050510; color: white; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin-bottom: 20px; }
+    .card { background: rgba(15,15,35,0.85); border: 1px solid rgba(124,58,237,0.25); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    button { background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; margin-right: 8px; margin-bottom: 8px; }
+    button.danger { background: #ef4444; }
+    button.success { background: #22c55e; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid rgba(124,58,237,0.2); font-size: 0.85rem; }
+    input, textarea, select { width: 100%; background: rgba(30,30,60,0.6); border: 1px solid rgba(124,58,237,0.3); border-radius: 8px; padding: 10px; color: white; margin-bottom: 10px; }
+    .msg { padding: 10px; border-radius: 8px; margin-bottom: 10px; }
+    .msg.success { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .msg.error { background: rgba(239,68,68,0.2); color: #f87171; }
+  </style>
 </head>
 <body>
-<button class="danger" onclick="doLogout()">Logout</button>
-<h1>Admin Panel</h1>
-<div>
-<button class="secondary" id="autoBtn" onclick="doAuto()">Auto-Approve: OFF</button>
-<button class="danger" onclick="doFee()">Deduct ₦5,000 Fee</button>
-</div>
-<h2>Users</h2>
-<div id="users">Loading...</div>
-<h2>Withdrawals</h2>
-<div id="withdrawals">Loading...</div>
-<script>
-var token = localStorage.getItem('zbyte_token') || localStorage.getItem('token') || '';
-if (!token) window.location.href = '/login.html';
-var autoOn = false;
+  <div class="container">
+    <h1>ZBYTE Admin Panel</h1>
 
-function doLogout() {
-  localStorage.clear();
-  window.location.href = '/login.html';
-}
+    <div class="card">
+      <h3 style="margin-bottom:12px;">Send Message to Users</h3>
+      <select id="msgTarget">
+        <option value="all">All Users</option>
+      </select>
+      <input type="text" id="msgTitle" placeholder="Message Title" />
+      <textarea id="msgBody" rows="3" placeholder="Message content..."></textarea>
+      <button onclick="sendMessage()">Send Message</button>
+      <div id="msgResult"></div>
+    </div>
 
-function loadUsers() {
-  fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(users) {
-      var el = document.getElementById('users');
-      if (!users || !users.length) { el.innerHTML = '<p>No users.</p>'; return; }
-      el.innerHTML = users.map(function(u) {
-        var del = (!u.paid && !u.isAdmin) ? '<button class="danger small" onclick="delUser(\'' + u.email + '\')">Delete</button>' : '';
-        var act = (!u.paid && !u.isAdmin) ? '<button class="small" onclick="activate(\'' + u.email + '\')">Activate</button>' : '';
-        return '<div class="card"><p><span class="label">Name:</span> ' + (u.name||'-') + '</p><p><span class="label">Email:</span> ' + (u.email||'-') + '</p><p><span class="label">Phone:</span> ' + (u.phone||'-') + '</p><p><span class="label">Membership:</span> ' + (u.membership||'free') + '</p><p><span class="label">Task Wallet:</span> ₦' + (u.taskWallet||0) + '</p><p><span class="label">Referral Wallet:</span> ₦' + (u.referralWallet||0) + '</p><p><span class="label">Paid:</span> <span class="' + (u.paid?'paid-yes':'paid-no') + '">' + (u.paid?'Yes':'No') + '</span></p>' + act + del + '</div>';
-      }).join('');
-    })
-    .catch(function() { document.getElementById('users').innerHTML = '<p style="color:#f87171">Error loading. Refresh page.</p>'; });
-}
+    <div class="card">
+      <h3 style="margin-bottom:12px;">Actions</h3>
+      <button class="success" onclick="autoApprove()">Auto Approve Withdrawals</button>
+      <button onclick="deductFee()">Deduct ₦5,000 Monthly Fee</button>
+      <button class="danger" onclick="logout()">Logout</button>
+      <div id="actionResult"></div>
+    </div>
 
-function loadWithdrawals() {
-  fetch('/api/admin/withdrawals', { headers: { 'Authorization': 'Bearer ' + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(list) {
-      var el = document.getElementById('withdrawals');
-      if (!list || !list.length) { el.innerHTML = '<p>No withdrawals.</p>'; return; }
-      el.innerHTML = list.map(function(w) {
-        return '<div class="card"><p><span class="label">User:</span> ' + (w.userId||'-') + '</p><p><span class="label">Amount:</span> ₦' + (w.amount||0) + '</p><p><span class="label">Bank:</span> ' + (w.bankName||'-') + '</p><p><span class="label">Account:</span> ' + (w.accountNumber||'-') + '</p><p><span class="label">Name:</span> ' + (w.accountName||'-') + '</p><p><span class="label">Status:</span> ' + (w.status||'pending') + '</p></div>';
-      }).join('');
-    })
-    .catch(function() { document.getElementById('withdrawals').innerHTML = '<p style="color:#f87171">Error.</p>'; });
-}
+    <div class="card">
+      <h3 style="margin-bottom:12px;">Users</h3>
+      <div id="usersList">Loading...</div>
+    </div>
 
-function delUser(email) {
-  if (!confirm('Delete?')) return;
-  fetch('/api/admin/delete-user', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ email: email }) })
-    .then(function() { loadUsers(); })
-    .catch(function() { alert('Error'); });
-}
+    <div class="card">
+      <h3 style="margin-bottom:12px;">Withdrawals</h3>
+      <div id="withdrawalsList">Loading...</div>
+    </div>
+  </div>
 
-function activate(email) {
-  if (!confirm('Activate this user and credit referrer?')) return;
-  fetch('/api/admin/activate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ email: email }) })
-    .then(function() { loadUsers(); })
-    .catch(function() { alert('Error'); });
-}
+  <script>
+    const token = localStorage.getItem('token') || localStorage.getItem('zbyte_token');
+    if (!token) window.location.href = '/login.html';
 
-function doAuto() {
-  autoOn = !autoOn;
-  document.getElementById('autoBtn').textContent = 'Auto-Approve: ' + (autoOn ? 'ON' : 'OFF');
-  if (autoOn) {
-    fetch('/api/admin/auto-approve', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
-      .then(function() { alert('Done'); loadWithdrawals(); })
-      .catch(function() { alert('Error'); });
-  }
-}
+    function showMsg(el, text, type) {
+      document.getElementById(el).innerHTML = '<div class="msg ' + type + '">' + text + '</div>';
+    }
 
-function doFee() {
-  if (!confirm('Deduct ₦5,000 from active users?')) return;
-  fetch('/api/admin/deduct-fee', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
-    .then(function(r) { return r.json(); })
-    .then(function(res) { alert('Deducted from ' + (res.count||0) + ' users'); loadUsers(); })
-    .catch(function() { alert('Error'); });
-}
+    async function loadUsers() {
+      try {
+        const res = await fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } });
+        const users = await res.json();
+        const select = document.getElementById('msgTarget');
+        select.innerHTML = '<option value="all">All Users</option>';
+        let html = '<table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Plan</th><th>Task Wallet</th><th>Referral</th><th>Tasks</th><th>Paid</th></tr>';
+        users.forEach(u => {
+          html += '<tr><td>' + (u.name || '-') + '</td><td>' + u.email + '</td><td>' + (u.phone || '-') + '</td><td>' + (u.membership || '-') + '</td><td>₦' + (u.taskWallet || 0).toLocaleString() + '</td><td>₦' + (u.referralWallet || 0).toLocaleString() + '</td><td>' + (u.tasksDone || 0) + '</td><td>' + (u.paid ? 'Yes' : 'No') + '</td></tr>';
+          select.innerHTML += '<option value="' + u.email + '">' + u.name + ' (' + u.email + ')</option>';
+        });
+        html += '</table>';
+        document.getElementById('usersList').innerHTML = html;
+      } catch (e) {
+        document.getElementById('usersList').innerHTML = 'Error loading users';
+      }
+    }
 
-loadUsers();
-loadWithdrawals();
-</script>
+    async function loadWithdrawals() {
+      try {
+        const res = await fetch('/api/admin/withdrawals', { headers: { 'Authorization': 'Bearer ' + token } });
+        const withdrawals = await res.json();
+        if (!withdrawals || withdrawals.length === 0) {
+          document.getElementById('withdrawalsList').innerHTML = 'No withdrawals';
+          return;
+        }
+        let html = '<table><tr><th>User</th><th>Amount</th><th>Bank</th><th>Account</th><th>Name</th><th>Status</th></tr>';
+        withdrawals.forEach(w => {
+          html += '<tr><td>' + (w.userId || '-') + '</td><td>₦' + (w.amount || 0).toLocaleString() + '</td><td>' + (w.bankName || '-') + '</td><td>' + (w.accountNumber || '-') + '</td><td>' + (w.accountName || '-') + '</td><td>' + (w.status || '-') + '</td></tr>';
+        });
+        html += '</table>';
+        document.getElementById('withdrawalsList').innerHTML = html;
+      } catch (e) {
+        document.getElementById('withdrawalsList').innerHTML = 'Error loading withdrawals';
+      }
+    }
+
+    async function sendMessage() {
+      const target = document.getElementById('msgTarget').value;
+      const title = document.getElementById('msgTitle').value;
+      const body = document.getElementById('msgBody').value;
+      if (!title || !body) {
+        showMsg('msgResult', 'Please fill title and message', 'error');
+        return;
+      }
+      try {
+        const res = await fetch('/api/admin/send-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ target, title, body })
+        });
+        const result = await res.json();
+        if (res.ok) {
+          showMsg('msgResult', 'Message sent to ' + result.count + ' user(s)', 'success');
+          document.getElementById('msgTitle').value = '';
+          document.getElementById('msgBody').value = '';
+        } else {
+          showMsg('msgResult', result.error || 'Failed', 'error');
+        }
+      } catch (e) {
+        showMsg('msgResult', 'Error sending message', 'error');
+      }
+    }
+
+    async function autoApprove() {
+      try {
+        const res = await fetch('/api/admin/auto-approve', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+        const result = await res.json();
+        showMsg('actionResult', 'Approved ' + (result.count || 0) + ' withdrawals', 'success');
+        loadWithdrawals();
+      } catch (e) {
+        showMsg('actionResult', 'Error', 'error');
+      }
+    }
+
+    async function deductFee() {
+      try {
+        const res = await fetch('/api/admin/deduct-fee', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+        const result = await res.json();
+        showMsg('actionResult', 'Deducted ₦5,000 from ' + (result.count || 0) + ' users. Total: ₦' + (result.totalDeducted || 0).toLocaleString(), 'success');
+        loadUsers();
+      } catch (e) {
+        showMsg('actionResult', 'Error', 'error');
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = '/login.html';
+    }
+
+    loadUsers();
+    loadWithdrawals();
+  </script>
 </body>
 </html>
