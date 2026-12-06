@@ -106,7 +106,7 @@ function ensureAdmin() {
     admin = {
       email: adminEmail, name: 'MBF', salt, hash, token: null,
       taskWallet: 0, referralWallet: 0, referralCode: 'ADMIN01',
-      membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: []
+      membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: ''
     };
     dbData.users.push(admin);
     writeDb(dbData);
@@ -115,6 +115,7 @@ function ensureAdmin() {
     admin.membership = 'gold';
     admin.paid = true;
     admin.name = 'MBF';
+    if (!admin.lastTaskReset) admin.lastTaskReset = '';
     writeDb(dbData);
   }
 }
@@ -135,6 +136,16 @@ function paystackInitialize(email, amount, callback) {
   req.on('error', callback);
   req.write(postData);
   req.end();
+}
+
+function checkAndResetTasks(user) {
+  const today = new Date().toISOString().split('T')[0];
+  if (user.lastTaskReset !== today) {
+    user.completedTasks = [];
+    user.lastTaskReset = today;
+    return true;
+  }
+  return false;
 }
 
 const server = http.createServer((req, res) => {
@@ -164,10 +175,8 @@ const server = http.createServer((req, res) => {
     }
   }
 
-  // ========== THEOREMREACH CALLBACK (ADDED) ==========
   if (pathname === '/api/theoremreach/callback' && req.method === 'GET') {
     const userId = url.searchParams.get('user_id') || '';
-    const reward = parseInt(url.searchParams.get('reward') || url.searchParams.get('quantity') || '500', 10);
     const txId = url.searchParams.get('tx_id') || url.searchParams.get('transaction_id') || '';
 
     if (userId) {
@@ -186,7 +195,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // ========== SURVEY LINK (ADDED) ==========
   if (pathname === '/api/survey/link' && req.method === 'GET') {
     const user = getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
@@ -241,7 +249,7 @@ const server = http.createServer((req, res) => {
           email, name, phone: phone || '', salt, hash, token: null,
           taskWallet: 0, referralWallet: 0, referralCode: 'USER' + Date.now().toString().slice(-6),
           membership: membership || 'free', bio: '', profilePicture: '', referredBy: referral || '',
-          paid: false, completedTasks: []
+          paid: false, completedTasks: [], lastTaskReset: ''
         };
         dbData.users.push(newUser);
         creditReferrer(dbData, referral, membership);
@@ -269,7 +277,7 @@ const server = http.createServer((req, res) => {
             user = { 
               email: cleanEmail, name: 'MBF', salt: '', hash: '', token: null, 
               taskWallet: 0, referralWallet: 0, referralCode: 'ADMIN01', 
-              membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: []
+              membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: ''
             };
             dbData.users.push(user);
           }
@@ -302,13 +310,19 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/user/me' && req.method === 'GET') {
     const user = getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
+    const dbData = readDb();
+    const u = dbData.users.find(x => x.email === user.email);
+    if (u) {
+      checkAndResetTasks(u);
+      writeDb(dbData);
+    }
     send(res, 200, {
       name: user.name, email: user.email, bio: user.bio || '',
       profilePicture: user.profilePicture || '', membership: user.membership || 'free',
       taskWallet: user.taskWallet || 0, referralWallet: user.referralWallet || 0,
       referralCode: user.referralCode || '', phone: user.phone || '', isAdmin: !!user.isAdmin,
-      completedTasks: user.completedTasks || [], paid: !!user.paid,
-      tasksDone: (user.completedTasks || []).length
+      completedTasks: (u ? u.completedTasks : user.completedTasks) || [], paid: !!user.paid,
+      tasksDone: ((u ? u.completedTasks : user.completedTasks) || []).length
     });
     return;
   }
@@ -344,6 +358,13 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/tasks' && req.method === 'GET') {
     const user = getAuthUser(req);
     const dbData = readDb();
+    if (user) {
+      const u = dbData.users.find(x => x.email === user.email);
+      if (u) {
+        checkAndResetTasks(u);
+        writeDb(dbData);
+      }
+    }
     const membership = user ? (user.membership || 'free').toLowerCase() : 'gold';
     let limit = 0;
     if (membership.includes('gold')) limit = 7;
@@ -362,11 +383,12 @@ const server = http.createServer((req, res) => {
         const dbData = readDb();
         const u = dbData.users.find(x => x.email === 'admin@zbyte.com.ng');
         if (!u) return send(res, 404, { error: 'User not found' });
+        checkAndResetTasks(u);
         const task = (dbData.tasks || []).find(t => t.id === taskId);
         if (!task) return send(res, 404, { error: 'Task not found' });
         u.completedTasks = u.completedTasks || [];
         if (u.completedTasks.includes(taskId)) {
-          return send(res, 400, { error: 'Already completed' });
+          return send(res, 400, { error: 'Already completed today' });
         }
         u.completedTasks.push(taskId);
         u.taskWallet = (u.taskWallet || 0) + (task.reward || 500);
