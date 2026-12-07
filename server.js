@@ -34,6 +34,10 @@ const tasks = [
   { id: 7, title: 'Sign Up Offer', description: 'Complete a free sign up', reward: 500 }
 ];
 
+function getToday() {
+  return new Date().toISOString().split('T')[0];
+}
+
 async function initDb() {
   if (!pool) return false;
   try {
@@ -109,14 +113,14 @@ async function ensureAdmin() {
       if (existing.rows.length === 0) {
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
-        await pool.query('INSERT INTO users (email, name, salt, hash, referral_code, membership, phone, is_admin, paid, task_wallet, completed_tasks) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
-          [adminEmail, 'MBF', salt, hash, 'ADMIN01', 'gold', '09010289211', true, true, 3500, '[1,2,3,4,5,6,7]']);
+        await pool.query('INSERT INTO users (email, name, salt, hash, referral_code, membership, phone, is_admin, paid, task_wallet, completed_tasks, last_task_reset) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+          [adminEmail, 'MBF', salt, hash, 'ADMIN01', 'gold', '09010289211', true, true, 3500, '[]', getToday()]);
         console.log('Admin created in DB');
       }
     } catch (e) { console.log(e.message); }
   }
   if (!memData.users.find(function(u) { return u.email === adminEmail; })) {
-    memData.users.push({ email: adminEmail, name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [1,2,3,4,5,6,7], lastTaskReset: '' });
+    memData.users.push({ email: adminEmail, name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: getToday() });
     console.log('Admin created in memory');
   }
 }
@@ -136,20 +140,27 @@ function paystackInitialize(email, amount, callback) {
 }
 
 async function checkAndResetTasks(email) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getToday();
+  console.log('Checking reset for', email, 'today:', today);
   if (dbReady && pool) {
     try {
-      const result = await pool.query('SELECT last_task_reset FROM users WHERE email = $1', [email]);
-      if (result.rows.length > 0 && result.rows[0].last_task_reset !== today) {
-        await pool.query('UPDATE users SET completed_tasks = $1, last_task_reset = $2 WHERE email = $3', ['[]', today, email]);
-        return true;
+      const result = await pool.query('SELECT last_task_reset, completed_tasks FROM users WHERE email = $1', [email]);
+      if (result.rows.length > 0) {
+        const lastReset = result.rows[0].last_task_reset || '';
+        console.log('Last reset:', lastReset);
+        if (lastReset !== today) {
+          await pool.query('UPDATE users SET completed_tasks = $1, last_task_reset = $2 WHERE email = $3', ['[]', today, email]);
+          console.log('Tasks reset for', email);
+          return true;
+        }
       }
-    } catch (e) {}
+    } catch (e) { console.log('Reset error:', e.message); }
   }
   var user = memData.users.find(function(u) { return u.email === email; });
   if (user && user.lastTaskReset !== today) {
     user.completedTasks = [];
     user.lastTaskReset = today;
+    console.log('Memory tasks reset for', email);
     return true;
   }
   return false;
@@ -227,20 +238,25 @@ const server = http.createServer(async function(req, res) {
             try {
               var result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
               if (result.rows.length === 0) {
-                await pool.query('INSERT INTO users (email, name, referral_code, membership, phone, is_admin, paid, task_wallet, completed_tasks, token) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-                  [cleanEmail, 'MBF', 'ADMIN01', 'gold', '09010289211', true, true, 3500, '[1,2,3,4,5,6,7]', token]);
+                await pool.query('INSERT INTO users (email, name, referral_code, membership, phone, is_admin, paid, task_wallet, completed_tasks, token, last_task_reset) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+                  [cleanEmail, 'MBF', 'ADMIN01', 'gold', '09010289211', true, true, 3500, '[]', token, getToday()]);
               } else {
                 await pool.query('UPDATE users SET token = $1, is_admin = true, membership = $2, paid = true WHERE email = $3', [token, 'gold', cleanEmail]);
               }
+              await checkAndResetTasks(cleanEmail);
               return send(res, 200, { token: token, name: 'MBF', membership: 'gold' });
             } catch (e) { console.log(e.message); }
           }
           var memUser = memData.users.find(function(u) { return u.email === cleanEmail; });
           if (!memUser) {
-            memUser = { email: cleanEmail, name: 'MBF', token: token, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [1,2,3,4,5,6,7], lastTaskReset: '' };
+            memUser = { email: cleanEmail, name: 'MBF', token: token, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: getToday() };
             memData.users.push(memUser);
           } else {
             memUser.token = token;
+            if (memUser.lastTaskReset !== getToday()) {
+              memUser.completedTasks = [];
+              memUser.lastTaskReset = getToday();
+            }
           }
           return send(res, 200, { token: token, name: memUser.name || 'MBF', membership: 'gold' });
         }
@@ -254,12 +270,17 @@ const server = http.createServer(async function(req, res) {
             const hash = crypto.pbkdf2Sync(password, user.salt || '', 100000, 64, 'sha512').toString('hex');
             if (hash !== user.hash) return send(res, 401, { error: 'Invalid credentials' });
             await pool.query('UPDATE users SET token = $1 WHERE email = $2', [token, cleanEmail]);
+            await checkAndResetTasks(cleanEmail);
             return send(res, 200, { token: token, name: user.name, membership: user.membership });
           } catch (e) { console.log(e.message); }
         }
         var memUser = memData.users.find(function(u) { return u.email === cleanEmail; });
         if (!memUser) return send(res, 401, { error: 'Invalid credentials' });
         memUser.token = token;
+        if (memUser.lastTaskReset !== getToday()) {
+          memUser.completedTasks = [];
+          memUser.lastTaskReset = getToday();
+        }
         send(res, 200, { token: token, name: memUser.name, membership: memUser.membership });
       } catch (e) { console.log(e.message); send(res, 500, { error: 'Server error' }); }
     });
@@ -285,8 +306,8 @@ const server = http.createServer(async function(req, res) {
           try {
             const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
             if (existing.rows.length > 0) return send(res, 400, { error: 'Email already registered' });
-            await pool.query('INSERT INTO users (email, name, phone, salt, hash, referral_code, membership, referred_by, paid) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-              [email, name, phone || '', salt, hash, refCode, membership || 'free', referral || '', false]);
+            await pool.query('INSERT INTO users (email, name, phone, salt, hash, referral_code, membership, referred_by, paid, last_task_reset) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+              [email, name, phone || '', salt, hash, refCode, membership || 'free', referral || '', false, getToday()]);
             if (referral) {
               const reward = getReferralReward(membership);
               if (reward > 0) await pool.query('UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2', [reward, referral]);
@@ -294,7 +315,7 @@ const server = http.createServer(async function(req, res) {
           } catch (e) { console.log(e.message); }
         }
         if (!memData.users.find(function(u) { return u.email === email; })) {
-          memData.users.push({ email: email, name: name, phone: phone || '', salt: salt, hash: hash, token: null, taskWallet: 0, referralWallet: 0, referralCode: refCode, membership: membership || 'free', bio: '', profilePicture: '', referredBy: referral || '', paid: false, completedTasks: [], lastTaskReset: '' });
+          memData.users.push({ email: email, name: name, phone: phone || '', salt: salt, hash: hash, token: null, taskWallet: 0, referralWallet: 0, referralCode: refCode, membership: membership || 'free', bio: '', profilePicture: '', referredBy: referral || '', paid: false, completedTasks: [], lastTaskReset: getToday() });
         }
         paystackInitialize(email, amount, function(err, result) {
           if (err || !result || !result.status) return send(res, 200, { success: true });
@@ -310,21 +331,22 @@ const server = http.createServer(async function(req, res) {
       const user = await getAuthUser(req);
       if (!user) return send(res, 401, { error: 'Unauthorized' });
       await checkAndResetTasks(user.email);
+      var freshUser = await getAuthUser(req);
       var completed = [];
-      try { completed = JSON.parse(user.completed_tasks || user.completedTasks || '[]'); } catch (e) { completed = user.completedTasks || []; }
+      try { completed = JSON.parse(freshUser.completed_tasks || '[]'); } catch (e) { completed = freshUser.completedTasks || []; }
       send(res, 200, {
-        name: user.name || 'MBF',
-        email: user.email,
-        bio: user.bio || '',
-        profilePicture: user.profile_picture || user.profilePicture || '',
-        membership: user.membership || 'gold',
-        taskWallet: parseInt(user.task_wallet || user.taskWallet) || 0,
-        referralWallet: parseInt(user.referral_wallet || user.referralWallet) || 0,
-        referralCode: user.referral_code || user.referralCode || 'ADMIN01',
-        phone: user.phone || '',
-        isAdmin: !!(user.is_admin || user.isAdmin),
+        name: freshUser.name || 'MBF',
+        email: freshUser.email,
+        bio: freshUser.bio || '',
+        profilePicture: freshUser.profile_picture || freshUser.profilePicture || '',
+        membership: freshUser.membership || 'gold',
+        taskWallet: parseInt(freshUser.task_wallet || freshUser.taskWallet) || 0,
+        referralWallet: parseInt(freshUser.referral_wallet || freshUser.referralWallet) || 0,
+        referralCode: freshUser.referral_code || freshUser.referralCode || 'ADMIN01',
+        phone: freshUser.phone || '',
+        isAdmin: !!(freshUser.is_admin || freshUser.isAdmin),
         completedTasks: completed,
-        paid: !!(user.paid),
+        paid: !!(freshUser.paid),
         tasksDone: completed.length
       });
     } catch (e) { send(res, 500, { error: 'Server error' }); }
@@ -363,7 +385,9 @@ const server = http.createServer(async function(req, res) {
   if (pathname === '/api/tasks' && req.method === 'GET') {
     try {
       const user = await getAuthUser(req);
-      if (user) await checkAndResetTasks(user.email);
+      if (user) {
+        await checkAndResetTasks(user.email);
+      }
       const membership = user ? (user.membership || 'free').toLowerCase() : 'gold';
       var limit = 7;
       if (membership.indexOf('gold') !== -1) limit = 7;
@@ -375,29 +399,31 @@ const server = http.createServer(async function(req, res) {
   }
 
   if (pathname === '/api/tasks/complete' && req.method === 'POST') {
-    const auth = req.headers.authorization;
     req.on('end', async function() {
       try {
         const parsed = JSON.parse(body);
         const taskId = parseInt(parsed.taskId);
         const user = await getAuthUser(req);
         if (!user) return send(res, 401, { error: 'Unauthorized' });
+        await checkAndResetTasks(user.email);
         const task = tasks.find(function(t) { return t.id === taskId; });
         if (!task) return send(res, 404, { error: 'Task not found' });
+        var freshUser = await getAuthUser(req);
         var completed = [];
-        try { completed = JSON.parse(user.completed_tasks || '[]'); } catch (e) { completed = user.completedTasks || []; }
+        try { completed = JSON.parse(freshUser.completed_tasks || '[]'); } catch (e) { completed = freshUser.completedTasks || []; }
         if (completed.indexOf(taskId) !== -1) return send(res, 400, { error: 'Already completed today' });
         completed.push(taskId);
-        const newWallet = (parseInt(user.task_wallet || user.taskWallet) || 0) + (task.reward || 500);
+        const newWallet = (parseInt(freshUser.task_wallet || freshUser.taskWallet) || 0) + (task.reward || 500);
         if (dbReady && pool) {
           try {
-            await pool.query('UPDATE users SET completed_tasks = $1, task_wallet = $2 WHERE email = $3', [JSON.stringify(completed), newWallet, user.email]);
+            await pool.query('UPDATE users SET completed_tasks = $1, task_wallet = $2, last_task_reset = $3 WHERE email = $4', [JSON.stringify(completed), newWallet, getToday(), user.email]);
           } catch (e) {}
         }
         var memUser = memData.users.find(function(u) { return u.email === user.email; });
         if (memUser) {
           memUser.completedTasks = completed;
           memUser.taskWallet = newWallet;
+          memUser.lastTaskReset = getToday();
         }
         send(res, 200, { success: true, reward: task.reward || 500, taskWallet: newWallet, tasksDone: completed.length });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
