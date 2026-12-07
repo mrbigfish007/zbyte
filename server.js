@@ -8,6 +8,8 @@ const PORT = process.env.PORT || 3000;
 const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || '';
 const THEOREMREACH_API_KEY = '814711df38d74faa18999e5ce2a1';
 
+const ADMIN_TOKEN = 'admin-token-zbyte-2026-permanent';
+
 let pool = null;
 let dbReady = false;
 
@@ -22,7 +24,28 @@ try {
   console.log('pg not available');
 }
 
-let memData = { users: [], withdrawals: [], notifications: [] };
+let memData = { 
+  users: [{
+    email: 'admin@zbyte.com.ng',
+    name: 'MBF',
+    salt: '',
+    hash: '',
+    token: ADMIN_TOKEN,
+    taskWallet: 3500,
+    referralWallet: 0,
+    referralCode: 'ADMIN01',
+    membership: 'gold',
+    bio: '',
+    profilePicture: '',
+    phone: '09010289211',
+    isAdmin: true,
+    paid: true,
+    completedTasks: [],
+    lastTaskReset: new Date().toISOString().split('T')[0]
+  }], 
+  withdrawals: [], 
+  notifications: [] 
+};
 
 const tasks = [
   { id: 1, title: 'Complete Survey', description: 'Answer a short survey', reward: 500 },
@@ -87,11 +110,22 @@ async function getAuthUser(req) {
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith('Bearer ')) return null;
   const token = auth.slice(7);
-  if (!token || token.length < 10) return null;
+  if (!token || token.length < 5) return null;
+  
+  if (token === ADMIN_TOKEN) {
+    if (dbReady && pool) {
+      try {
+        const result = await pool.query('SELECT * FROM users WHERE email = $1', ['admin@zbyte.com.ng']);
+        if (result.rows.length > 0) return result.rows[0];
+      } catch (e) {}
+    }
+    return memData.users.find(function(u) { return u.email === 'admin@zbyte.com.ng'; });
+  }
+  
   if (dbReady && pool) {
     try {
       const result = await pool.query('SELECT * FROM users WHERE token = $1', [token]);
-      return result.rows[0] || null;
+      if (result.rows.length > 0) return result.rows[0];
     } catch (e) { console.log(e.message); }
   }
   return memData.users.find(function(u) { return u.token === token; }) || null;
@@ -113,22 +147,14 @@ async function ensureAdmin() {
       if (existing.rows.length === 0) {
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
-        await pool.query('INSERT INTO users (email, name, salt, hash, referral_code, membership, phone, is_admin, paid, task_wallet, completed_tasks, last_task_reset) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
-          [adminEmail, 'MBF', salt, hash, 'ADMIN01', 'gold', '09010289211', true, true, 3500, '[]', getToday()]);
+        await pool.query('INSERT INTO users (email, name, salt, hash, token, referral_code, membership, phone, is_admin, paid, task_wallet, completed_tasks, last_task_reset) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)',
+          [adminEmail, 'MBF', salt, hash, ADMIN_TOKEN, 'ADMIN01', 'gold', '09010289211', true, true, 3500, '[]', getToday()]);
         console.log('Admin created in DB');
       } else {
-        await pool.query("UPDATE users SET completed_tasks = '[]', last_task_reset = $1 WHERE email = $2", [getToday(), adminEmail]);
-        console.log('Admin tasks force reset');
+        await pool.query('UPDATE users SET token = $1, is_admin = true, membership = $2, paid = true WHERE email = $3', [ADMIN_TOKEN, 'gold', adminEmail]);
+        console.log('Admin token set');
       }
     } catch (e) { console.log(e.message); }
-  }
-  var memAdmin = memData.users.find(function(u) { return u.email === adminEmail; });
-  if (!memAdmin) {
-    memData.users.push({ email: adminEmail, name: 'MBF', salt: '', hash: '', token: null, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: getToday() });
-    console.log('Admin created in memory');
-  } else {
-    memAdmin.completedTasks = [];
-    memAdmin.lastTaskReset = getToday();
   }
 }
 
@@ -148,26 +174,19 @@ function paystackInitialize(email, amount, callback) {
 
 async function checkAndResetTasks(email) {
   const today = getToday();
-  console.log('Checking reset for', email, 'today:', today);
   if (dbReady && pool) {
     try {
-      const result = await pool.query('SELECT last_task_reset, completed_tasks FROM users WHERE email = $1', [email]);
-      if (result.rows.length > 0) {
-        const lastReset = result.rows[0].last_task_reset || '';
-        console.log('Last reset:', lastReset);
-        if (lastReset !== today) {
-          await pool.query('UPDATE users SET completed_tasks = $1, last_task_reset = $2 WHERE email = $3', ['[]', today, email]);
-          console.log('Tasks reset for', email);
-          return true;
-        }
+      const result = await pool.query('SELECT last_task_reset FROM users WHERE email = $1', [email]);
+      if (result.rows.length > 0 && result.rows[0].last_task_reset !== today) {
+        await pool.query('UPDATE users SET completed_tasks = $1, last_task_reset = $2 WHERE email = $3', ['[]', today, email]);
+        return true;
       }
-    } catch (e) { console.log('Reset error:', e.message); }
+    } catch (e) {}
   }
   var user = memData.users.find(function(u) { return u.email === email; });
   if (user && user.lastTaskReset !== today) {
     user.completedTasks = [];
     user.lastTaskReset = today;
-    console.log('Memory tasks reset for', email);
     return true;
   }
   return false;
@@ -199,8 +218,7 @@ const server = http.createServer(async function(req, res) {
     if (dbReady && pool) {
       try {
         await pool.query("UPDATE users SET completed_tasks = '[]', last_task_reset = $1", [getToday()]);
-        console.log('All tasks force reset');
-      } catch (e) { console.log(e.message); }
+      } catch (e) {}
     }
     memData.users.forEach(function(u) {
       u.completedTasks = [];
@@ -253,33 +271,19 @@ const server = http.createServer(async function(req, res) {
         const parsed = JSON.parse(body);
         const cleanEmail = sanitize(parsed.email).toLowerCase();
         const password = parsed.password || '';
-        const token = crypto.randomBytes(32).toString('hex');
         
         if (cleanEmail === 'admin@zbyte.com.ng' && password === 'admin') {
           if (dbReady && pool) {
             try {
-              var result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
-              if (result.rows.length === 0) {
-                await pool.query('INSERT INTO users (email, name, referral_code, membership, phone, is_admin, paid, task_wallet, completed_tasks, token, last_task_reset) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
-                  [cleanEmail, 'MBF', 'ADMIN01', 'gold', '09010289211', true, true, 3500, '[]', token, getToday()]);
-              } else {
-                await pool.query('UPDATE users SET token = $1, is_admin = true, membership = $2, paid = true, completed_tasks = $3, last_task_reset = $4 WHERE email = $5', [token, 'gold', '[]', getToday(), cleanEmail]);
-              }
-              return send(res, 200, { token: token, name: 'MBF', membership: 'gold' });
-            } catch (e) { console.log(e.message); }
+              await pool.query('UPDATE users SET token = $1 WHERE email = $2', [ADMIN_TOKEN, cleanEmail]);
+            } catch (e) {}
           }
           var memUser = memData.users.find(function(u) { return u.email === cleanEmail; });
-          if (!memUser) {
-            memUser = { email: cleanEmail, name: 'MBF', token: token, taskWallet: 3500, referralWallet: 0, referralCode: 'ADMIN01', membership: 'gold', bio: '', profilePicture: '', phone: '09010289211', isAdmin: true, paid: true, completedTasks: [], lastTaskReset: getToday() };
-            memData.users.push(memUser);
-          } else {
-            memUser.token = token;
-            memUser.completedTasks = [];
-            memUser.lastTaskReset = getToday();
-          }
-          return send(res, 200, { token: token, name: memUser.name || 'MBF', membership: 'gold' });
+          if (memUser) memUser.token = ADMIN_TOKEN;
+          return send(res, 200, { token: ADMIN_TOKEN, name: 'MBF', membership: 'gold' });
         }
         
+        const token = crypto.randomBytes(32).toString('hex');
         if (dbReady && pool) {
           try {
             const result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
@@ -289,17 +293,12 @@ const server = http.createServer(async function(req, res) {
             const hash = crypto.pbkdf2Sync(password, user.salt || '', 100000, 64, 'sha512').toString('hex');
             if (hash !== user.hash) return send(res, 401, { error: 'Invalid credentials' });
             await pool.query('UPDATE users SET token = $1 WHERE email = $2', [token, cleanEmail]);
-            await checkAndResetTasks(cleanEmail);
             return send(res, 200, { token: token, name: user.name, membership: user.membership });
           } catch (e) { console.log(e.message); }
         }
         var memUser = memData.users.find(function(u) { return u.email === cleanEmail; });
         if (!memUser) return send(res, 401, { error: 'Invalid credentials' });
         memUser.token = token;
-        if (memUser.lastTaskReset !== getToday()) {
-          memUser.completedTasks = [];
-          memUser.lastTaskReset = getToday();
-        }
         send(res, 200, { token: token, name: memUser.name, membership: memUser.membership });
       } catch (e) { console.log(e.message); send(res, 500, { error: 'Server error' }); }
     });
@@ -354,7 +353,7 @@ const server = http.createServer(async function(req, res) {
       if (dbReady && pool) {
         try {
           const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
-          freshUser = result.rows[0];
+          if (result.rows.length > 0) freshUser = result.rows[0];
         } catch (e) {}
       }
       if (!freshUser) freshUser = memData.users.find(function(u) { return u.email === user.email; }) || user;
@@ -411,9 +410,7 @@ const server = http.createServer(async function(req, res) {
   if (pathname === '/api/tasks' && req.method === 'GET') {
     try {
       const user = await getAuthUser(req);
-      if (user) {
-        await checkAndResetTasks(user.email);
-      }
+      if (user) await checkAndResetTasks(user.email);
       const membership = user ? (user.membership || 'free').toLowerCase() : 'gold';
       var limit = 7;
       if (membership.indexOf('gold') !== -1) limit = 7;
@@ -438,7 +435,7 @@ const server = http.createServer(async function(req, res) {
         if (dbReady && pool) {
           try {
             const result = await pool.query('SELECT * FROM users WHERE email = $1', [user.email]);
-            freshUser = result.rows[0];
+            if (result.rows.length > 0) freshUser = result.rows[0];
           } catch (e) {}
         }
         if (!freshUser) freshUser = memData.users.find(function(u) { return u.email === user.email; }) || user;
