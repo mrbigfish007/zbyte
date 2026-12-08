@@ -1,328 +1,424 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ZBYTE Dashboard</title>
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0f; color: #fff; min-height: 100vh; padding-bottom: 80px; }
-.header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: #0a0a0f; }
-.logo { font-size: 24px; font-weight: 800; background: linear-gradient(135deg, #6366f1, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-.header-right { display: flex; align-items: center; gap: 12px; }
-.bell { font-size: 20px; position: relative; cursor: pointer; }
-.bell-badge { position: absolute; top: -4px; right: -4px; background: #ef4444; color: #fff; font-size: 10px; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); display: flex; align-items: center; justify-content: center; font-weight: 700; cursor: pointer; }
-.logout { background: #ef4444; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-.membership-badge { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 700; margin: 16px 20px; cursor: pointer; }
-.welcome { padding: 0 20px; margin-bottom: 20px; }
-.welcome h1 { font-size: 28px; margin-bottom: 8px; }
-.welcome p { color: #888; font-size: 14px; }
-.campaign-card { margin: 0 20px 20px; background: linear-gradient(135deg, #1e1b4b, #312e81); border-radius: 16px; padding: 20px; position: relative; overflow: hidden; }
-.campaign-badge { display: inline-flex; align-items: center; gap: 4px; background: #f59e0b; color: #000; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 700; margin-bottom: 12px; }
-.campaign-card h2 { font-size: 28px; line-height: 1.2; margin-bottom: 8px; }
-.campaign-card h2 span { color: #f59e0b; }
-.campaign-card p { color: #a5b4fc; font-size: 14px; margin-bottom: 12px; }
-.campaign-tags { display: flex; gap: 16px; font-size: 13px; }
-.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px; margin-bottom: 20px; }
-.stat-card { background: #16161f; border-radius: 12px; padding: 16px; }
-.stat-card label { color: #888; font-size: 12px; display: block; margin-bottom: 4px; }
-.stat-card .value { font-size: 24px; font-weight: 700; }
-.quick-actions { padding: 0 20px; margin-bottom: 20px; }
-.quick-actions h3 { margin-bottom: 12px; }
-.section { display: none; padding: 0 20px; }
-.section.active { display: block; }
-.task-item { background: #16161f; border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
-.task-info h4 { margin-bottom: 4px; }
-.task-info p { color: #888; font-size: 13px; }
-.task-info .reward { color: #22c55e; font-weight: 600; margin-top: 4px; }
-.task-btn { background: #6366f1; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-.task-btn.done { background: #22c55e; }
-.wallet-section { text-align: center; padding: 40px 20px; }
-.wallet-balance { font-size: 48px; font-weight: 800; margin: 16px 0; }
-.wallet-label { color: #888; }
-.withdraw-btn { background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; border: none; padding: 14px 32px; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 20px; }
-.bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #16161f; display: flex; justify-content: space-around; padding: 12px 0 20px; border-top: 1px solid #222; }
-.nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #888; font-size: 11px; cursor: pointer; background: none; border: none; }
-.nav-item.active { color: #fff; }
-.nav-item .icon { font-size: 20px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
-.nav-item.active .icon { background: #6366f1; }
-.modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 100; align-items: center; justify-content: center; }
-.modal.show { display: flex; }
-.modal-content { background: #16161f; border-radius: 16px; padding: 24px; width: 90%; max-width: 400px; max-height: 80vh; overflow-y: auto; }
-.modal-content h3 { margin-bottom: 16px; }
-.plan-card { background: #0a0a0f; border: 2px solid #333; border-radius: 12px; padding: 16px; margin-bottom: 12px; cursor: pointer; }
-.plan-card.selected { border-color: #f59e0b; }
-.plan-card h4 { display: flex; justify-content: space-between; margin-bottom: 8px; }
-.plan-card .price { color: #a855f7; }
-.plan-card ul { list-style: none; color: #888; font-size: 13px; }
-.plan-card ul li { margin: 4px 0; }
-.modal-btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; margin-top: 8px; }
-.modal-btn.primary { background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; }
-.modal-btn.secondary { background: #333; color: #fff; }
-.form-group { margin-bottom: 16px; }
-.form-group label { display: block; margin-bottom: 6px; color: #888; font-size: 13px; }
-.form-group input, .form-group select { width: 100%; padding: 12px; background: #0a0a0f; border: 1px solid #333; border-radius: 8px; color: #fff; }
-.referral-box { background: #16161f; border-radius: 12px; padding: 16px; margin: 0 20px 20px; }
-.referral-box h4 { margin-bottom: 8px; }
-.referral-link { background: #0a0a0f; padding: 12px; border-radius: 8px; font-size: 13px; word-break: break-all; margin-bottom: 8px; }
-.copy-btn { background: #6366f1; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard – ZBYTE</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #050510; color: #ffffff; min-height: 100vh; padding-bottom: 90px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
+    .logo { font-size: 1.4rem; font-weight: 800; background: linear-gradient(135deg,#7c3aed,#3b82f6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#7c3aed,#4f46e5); display:flex; align-items:center; justify-content:center; font-weight:700; overflow:hidden; }
+    .avatar img { width:100%; height:100%; object-fit:cover; }
+    .container { max-width:480px; margin:0 auto; padding:10px 16px; }
+    .welcome h1 { font-size:1.6rem; margin-bottom:4px; }
+    .welcome p { color:#94a3b8; font-size:0.85rem; margin-bottom:16px; }
+    .membership-badge { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg,#f59e0b,#d97706); color: #000; padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; margin-bottom: 12px; cursor: pointer; }
+    .membership-badge.gold { background: linear-gradient(135deg,#f59e0b,#d97706); color: #000; }
+    .membership-badge.silver { background: linear-gradient(135deg,#94a3b8,#64748b); color: white; }
+    .membership-badge.premium { background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; }
+    .banner { background: linear-gradient(135deg,#1e1b4b,#0f0a2e); border: 1px solid rgba(124,58,237,0.3); border-radius:20px; padding:20px; margin-bottom:16px; position: relative; overflow: hidden; }
+    .banner-badge { display: inline-block; background: linear-gradient(135deg,#f59e0b,#d97706); color: #000; font-size: 0.65rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; margin-bottom: 10px; }
+    .banner h2 { font-size: 1.5rem; margin-bottom: 4px; }
+    .banner h2 span { color: #f59e0b; }
+    .banner p { font-size: 0.8rem; color: #c4b5fd; margin-bottom: 12px; }
+    .banner-z { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 4rem; font-weight: 800; opacity: 0.15; color: #7c3aed; }
+    .banner-features { display: flex; gap: 12px; margin-top: 12px; }
+    .banner-feature { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: #a78bfa; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+    .stat-card { background:rgba(15,15,35,0.85); border:1px solid rgba(124,58,237,0.25); border-radius:14px; padding:14px; }
+    .stat-card .label { font-size:0.7rem; color:#94a3b8; }
+    .stat-card .value { font-size:1.25rem; font-weight:700; margin-top:4px; }
+    .card { background:rgba(15,15,35,0.85); border:1px solid rgba(124,58,237,0.25); border-radius:16px; padding:16px; margin-bottom:16px; }
+    .quick { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .quick-btn { background:rgba(30,30,60,0.6); border:1px solid rgba(124,58,237,0.2); border-radius:12px; padding:14px; text-align:center; font-size:0.8rem; cursor:pointer; }
+    .referral-box { display:flex; gap:8px; margin-top:10px; }
+    .referral-box input { flex:1; background:rgba(30,30,60,0.6); border:1px solid rgba(124,58,237,0.3); border-radius:10px; padding:10px; color:white; }
+    button { background:linear-gradient(135deg,#7c3aed,#4f46e5); color:white; border:none; padding:10px 16px; border-radius:10px; font-weight:600; cursor:pointer; }
+    .logout { background:#ef4444; padding:6px 12px; font-size:0.8rem; border:none; color:white; border-radius:8px; }
+    .nav { position:fixed; bottom:16px; left:16px; right:16px; background:rgba(20,20,40,0.95); border:1px solid rgba(124,58,237,0.2); border-radius:20px; display:flex; justify-content:space-around; padding:8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+    .nav a { color:#94a3b8; text-decoration:none; font-size:0.65rem; text-align:center; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 12px; border-radius:14px; }
+    .nav a.active { background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; }
+    .nav-icon { font-size:1.2rem; }
+    .section { display:none; }
+    .section.active { display:block; }
+    .task-item { background:rgba(15,15,35,0.85); border:1px solid rgba(124,58,237,0.25); border-radius:14px; padding:14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+    .balance-big { font-size:2.4rem; font-weight:800; margin:8px 0; }
+    .withdraw-btn { background: linear-gradient(135deg,#7c3aed,#4f46e5); border:none; color:white; padding:14px 28px; border-radius:30px; font-size:1rem; font-weight:600; margin:16px 0; cursor:pointer; }
+    .chart { height: 120px; background: linear-gradient(to top, rgba(124,58,237,0.2), transparent); border-radius: 8px; margin-top: 10px; display: flex; align-items: flex-end; justify-content: space-around; padding: 10px; }
+    .bar { width: 12px; background: #7c3aed; border-radius: 4px 4px 0 0; }
+    input, select { width:100%; background:rgba(30,30,60,0.6); border:1px solid rgba(124,58,237,0.3); border-radius:10px; padding:12px; color:white; margin-bottom:10px; }
+    .upgrade-modal, .notif-modal { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.7); z-index:100; align-items:center; justify-content:center; }
+    .upgrade-modal.show, .notif-modal.show { display:flex; }
+    .upgrade-content, .notif-content { background:#1a1a2e; border-radius:16px; padding:24px; max-width:340px; width:90%; max-height:85vh; overflow-y:auto; }
+    .plan-option { background:rgba(30,30,60,0.6); border:2px solid rgba(124,58,237,0.2); border-radius:12px; padding:12px 16px; margin-bottom:10px; cursor:pointer; }
+    .plan-option:hover { border-color:#7c3aed; }
+    .plan-option.selected { border-color:#7c3aed; background:rgba(124,58,237,0.15); }
+    .plan-option.current { border-color:#f59e0b; background:rgba(245,158,11,0.1); }
+    .plan-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    .plan-features { font-size:0.75rem; color:#94a3b8; }
+    .plan-features li { padding:2px 0; list-style:none; }
+    .plan-features li::before { content:'✓ '; color:#4ade80; }
+    .bell { font-size:1.4rem; cursor:pointer; position:relative; }
+    .bell-badge { position:absolute; top:-4px; right:-4px; background:#ef4444; color:white; font-size:0.6rem; width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+    .notif-item { background:rgba(30,30,60,0.6); border-radius:10px; padding:12px; margin-bottom:10px; }
+    .notif-item h4 { font-size:0.9rem; margin-bottom:4px; }
+    .notif-item p { font-size:0.75rem; color:#94a3b8; }
+    .task-done { background:#4ade80 !important; color:#000 !important; }
+  </style>
 </head>
 <body>
-<div class="header">
-  <div class="logo">ZBYTE</div>
-  <div class="header-right">
-    <div class="bell" onclick="showNotifications()">🔔<span class="bell-badge">1</span></div>
-    <div class="avatar" id="avatar" onclick="showSection('profile')">M</div>
-    <button class="logout" onclick="logout()">Logout</button>
-  </div>
-</div>
-
-<div id="homeSection" class="section active">
-  <div class="membership-badge" id="membershipBadge" onclick="showUpgrade()">👑 Gold Membership</div>
-  <div class="welcome">
-    <h1>Hello, <span id="welcomeName">MBF</span> ✨</h1>
-    <p>Welcome back! Here's what's happening with your ZBYTE account.</p>
-  </div>
-  <div class="campaign-card">
-    <div class="campaign-badge">✨ NEW CAMPAIGN</div>
-    <h2>Build. Earn.<br><span>Elevate.</span></h2>
-    <p>Launch powerful campaigns on ZBYTE. Build value, engage users, and earn rewards.</p>
-    <div class="campaign-tags"><span>🚀 Build</span><span>💰 Earn</span><span>📈 Elevate</span></div>
-  </div>
-  <div class="stats-grid">
-    <div class="stat-card"><label>Task Wallet</label><div class="value" id="taskWallet">₦0</div></div>
-    <div class="stat-card"><label>Referral Wallet</label><div class="value" id="referralWallet">₦0</div></div>
-    <div class="stat-card"><label>Tasks Done</label><div class="value" id="tasksDone">0</div></div>
-    <div class="stat-card"><label>Referral Code</label><div class="value" id="referralCode">ADMIN01</div></div>
-  </div>
-  <div class="referral-box">
-    <h4>Your Referral Link</h4>
-    <div class="referral-link" id="referralLink">https://zbyte-production.up.railway.app/register.html?ref=ADMIN01</div>
-    <button class="copy-btn" onclick="copyReferral()">Copy Link</button>
-  </div>
-  <div class="quick-actions">
-    <h3>Quick Actions</h3>
-  </div>
-</div>
-
-<div id="tasksSection" class="section">
-  <h2 style="margin-bottom: 8px;">Complete Tasks</h2>
-  <p style="color: #888; margin-bottom: 16px;">Complete tasks. Earn rewards. Level up.</p>
-  <div id="tasksList">Loading...</div>
-</div>
-
-<div id="walletSection" class="section">
-  <div class="wallet-section">
-    <div class="wallet-label">Total Balance</div>
-    <div class="wallet-balance" id="walletBalance">₦0.00</div>
-    <p style="color: #888;">🔒 Secure • Private • Fast</p>
-    <button class="withdraw-btn" onclick="showWithdraw()">💳 Withdraw</button>
-  </div>
-</div>
-
-<div id="profileSection" class="section">
-  <div style="text-align: center; padding: 20px;">
-    <div class="avatar" style="width: 80px; height: 80px; font-size: 32px; margin: 0 auto 16px;" id="profileAvatar">M</div>
-    <h2 id="profileName">MBF</h2>
-  </div>
-  <div class="stat-card" style="margin-bottom: 12px; cursor: pointer;" onclick="showEditProfile()">✏️ Edit Profile</div>
-  <div class="stat-card" style="margin-bottom: 12px; cursor: pointer;" onclick="showNotifications()">🔔 Notifications</div>
-  <div class="stat-card" style="margin-bottom: 12px; cursor: pointer;" onclick="contactUs()">💬 Contact Us</div>
-  <div class="stat-card" style="cursor: pointer;" onclick="showSecurity()">🔒 Security</div>
-</div>
-
-<div class="bottom-nav">
-  <button class="nav-item active" onclick="showSection('home')"><span class="icon">🏠</span>Home</button>
-  <button class="nav-item" onclick="showSection('tasks')"><span class="icon">📋</span>Tasks</button>
-  <button class="nav-item" onclick="showSection('wallet')"><span class="icon">💰</span>Wallet</button>
-  <button class="nav-item" onclick="showSection('profile')"><span class="icon">👤</span>Profile</button>
-</div>
-
-<div class="modal" id="upgradeModal">
-  <div class="modal-content">
-    <h3>Upgrade Membership</h3>
-    <p style="color: #888; margin-bottom: 16px;">Current plan: <span id="currentPlan">Gold</span></p>
-    <div class="plan-card" onclick="selectPlan('premium', 10000)">
-      <h4><span>⭐ Premium Membership</span><span class="price">₦10,000</span></h4>
-      <ul><li>✓ 2 tasks per day</li><li>✓ ₦500 per task</li><li>✓ Referral reward: ₦1,000</li></ul>
+  <header>
+    <div class="logo">ZBYTE</div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div class="bell" onclick="showNotifications()">🔔<span class="bell-badge" id="bellBadge">1</span></div>
+      <div class="avatar" id="avatar">M</div>
+      <button class="logout" onclick="logout()">Logout</button>
     </div>
-    <div class="plan-card" onclick="selectPlan('silver', 20000)">
-      <h4><span>🥈 Silver Membership</span><span class="price">₦20,000</span></h4>
-      <ul><li>✓ 4 tasks per day</li><li>✓ ₦500 per task</li><li>✓ Referral reward: ₦2,000</li></ul>
+  </header>
+
+  <div class="container">
+    <div id="home" class="section active">
+      <div class="welcome">
+        <div class="membership-badge gold" id="membershipBadge" onclick="showUpgrade()">👑 Gold Membership</div>
+        <h1>Hello, <span id="welcomeName">MBF</span> ✨</h1>
+        <p>Welcome back! Here's what's happening with your ZBYTE account.</p>
+      </div>
+
+      <div class="banner">
+        <div class="banner-z">Z</div>
+        <div class="banner-badge">✨ NEW CAMPAIGN</div>
+        <h2>Build. Earn.<br><span>Elevate.</span></h2>
+        <p>Launch powerful campaigns on ZBYTE. Build value, engage users, and earn rewards.</p>
+        <div class="banner-features">
+          <div class="banner-feature">🚀 Build</div>
+          <div class="banner-feature">💰 Earn</div>
+          <div class="banner-feature">📈 Elevate</div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat-card"><div class="label">Task Wallet</div><div class="value" id="taskWallet">₦0</div></div>
+        <div class="stat-card"><div class="label">Referral Wallet</div><div class="value" id="referralWallet">₦0</div></div>
+        <div class="stat-card"><div class="label">Tasks Done</div><div class="value" id="tasksDone">0</div></div>
+        <div class="stat-card"><div class="label">Referral Code</div><div class="value" id="refCode" style="font-size:1rem;">ADMIN01</div></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:12px;">Quick Actions</h3>
+        <div class="quick">
+          <div class="quick-btn" onclick="showSection('tasks')">⚡ New Task</div>
+          <div class="quick-btn" onclick="copyReferral()">🎁 Invite Friends</div>
+          <div class="quick-btn" onclick="showSection('wallet')">💰 Withdraw</div>
+          <div class="quick-btn" onclick="showUpgrade()">📈 Upgrade</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Earnings Overview</h3>
+        <div class="chart">
+          <div class="bar" style="height:30%"></div><div class="bar" style="height:50%"></div><div class="bar" style="height:40%"></div>
+          <div class="bar" style="height:70%"></div><div class="bar" style="height:60%"></div><div class="bar" style="height:45%"></div><div class="bar" style="height:55%"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Your Referral Link</h3>
+        <div class="referral-box">
+          <input type="text" id="referralLink" value="https://zbyte-production.up.railway.app/register.html?ref=ADMIN01" readonly />
+          <button onclick="copyReferral()">Copy</button>
+        </div>
+      </div>
     </div>
-    <div class="plan-card" onclick="selectPlan('gold', 30000)">
-      <h4><span>👑 Gold Membership</span><span class="price">₦30,000</span></h4>
-      <ul><li>✓ 7 tasks per day</li><li>✓ ₦500 per task</li><li>✓ Referral reward: ₦3,000</li></ul>
+
+    <div id="tasks" class="section">
+      <div style="margin-bottom:16px;">
+        <h1 style="font-size:1.8rem;">Complete Tasks</h1>
+        <p style="color:#94a3b8; font-size:0.9rem;">Complete tasks. Earn rewards. Level up.</p>
+      </div>
+      <div id="tasksList">
+        <div class="task-item"><div><div style="font-weight:600;">Complete Survey</div><div style="font-size:0.75rem; color:#94a3b8;">Answer a short survey</div><div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦500</div></div><button id="btn1" onclick="completeTask(1, this)">GO →</button></div>
+        <div class="task-item"><div><div style="font-weight:600;">Watch Video</div><div style="font-size:0.75rem; color:#94a3b8;">Watch a 30-second video</div><div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦500</div></div><button id="btn2" onclick="completeTask(2, this)">GO →</button></div>
+        <div class="task-item"><div><div style="font-weight:600;">Share Post</div><div style="font-size:0.75rem; color:#94a3b8;">Share a post on social media</div><div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦500</div></div><button id="btn3" onclick="completeTask(3, this)">GO →</button></div>
+        <div class="task-item"><div><div style="font-weight:600;">App Download</div><div style="font-size:0.75rem; color:#94a3b8;">Download and open an app</div><div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦500</div></div><button id="btn4" onclick="completeTask(4, this)">GO →</button></div>
+        <div class="task-item"><div><div style="font-weight:600;">Product Review</div><div style="font-size:0.75rem; color:#94a3b8;">Write a product review</div><div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦500</div></div><button id="btn5" onclick="completeTask(5, this)">GO →</button></div>
+        <div class="task-item"><div><div style="font-weight:600;">Website Visit</div><div style="font-size:0.75rem; color:#94a3b8;">Visit a website for 60 seconds</div><div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦500</div></div><button id="btn6" onclick="completeTask(6, this)">GO →</button></div>
+        <div class="task-item"><div><div style="font-weight:600;">Sign Up Offer</div><div style="font-size:0.75rem; color:#94a3b8;">Complete a free sign up</div><div style="color:#4ade80; font-size:0.85rem; margin-top:4px;">+₦500</div></div><button id="btn7" onclick="completeTask(7, this)">GO →</button></div>
+      </div>
     </div>
-    <button class="modal-btn primary" onclick="payUpgrade()">Select a plan</button>
-    <button class="modal-btn secondary" onclick="closeModal('upgradeModal')">Close</button>
+
+    <div id="wallet" class="section">
+      <div style="text-align:center; margin-bottom:20px;">
+        <div style="font-size:0.85rem; color:#94a3b8;">Total Balance</div>
+        <div class="balance-big" id="totalBalance">₦0.00</div>
+        <div style="font-size:0.75rem; color:#a78bfa;">🔒 Secure • Private • Fast</div>
+        <button class="withdraw-btn" onclick="document.getElementById('withdrawForm').style.display='block'">💳 Withdraw</button>
+      </div>
+      <div class="card" id="withdrawForm" style="display:none;">
+        <h3 style="margin-bottom:12px;">Request Withdrawal</h3>
+        <select id="walletType"><option value="task">Task Wallet</option><option value="referral">Referral Wallet</option></select>
+        <input type="number" id="amount" placeholder="Amount" />
+        <input type="text" id="bankName" placeholder="Bank Name" />
+        <input type="text" id="accountNumber" placeholder="Account Number" />
+        <input type="text" id="accountName" placeholder="Account Name" />
+        <button onclick="requestWithdrawal()" style="width:100%;">Submit Withdrawal</button>
+        <div id="withdrawError" style="color:#f87171; margin-top:10px;"></div>
+      </div>
+    </div>
   </div>
-</div>
 
-<div class="modal" id="withdrawModal">
-  <div class="modal-content">
-    <h3>Withdraw</h3>
-    <div class="form-group"><label>Wallet Type</label><select id="walletType"><option value="task">Task Wallet</option><option value="referral">Referral Wallet</option></select></div>
-    <div class="form-group"><label>Amount (₦)</label><input type="number" id="withdrawAmount" placeholder="Enter amount"></div>
-    <div class="form-group"><label>Bank Name</label><input type="text" id="bankName" placeholder="Enter bank name"></div>
-    <div class="form-group"><label>Account Number</label><input type="text" id="accountNumber" placeholder="Enter account number"></div>
-    <div class="form-group"><label>Account Name</label><input type="text" id="accountName" placeholder="Enter account name"></div>
-    <button class="modal-btn primary" onclick="submitWithdraw()">Withdraw</button>
-    <button class="modal-btn secondary" onclick="closeModal('withdrawModal')">Cancel</button>
+  <div class="upgrade-modal" id="upgradeModal">
+    <div class="upgrade-content">
+      <h3 style="margin-bottom:8px;">Upgrade Membership</h3>
+      <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Current plan: <span id="currentPlan">Gold</span></p>
+      
+      <div class="plan-option" onclick="selectUpgrade('premium', 10000)" id="plan-premium">
+        <div class="plan-header">
+          <div style="font-weight:600;">⭐ Premium Membership</div>
+          <div style="color:#a78bfa; font-weight:700;">₦10,000</div>
+        </div>
+        <ul class="plan-features">
+          <li>2 tasks per day</li>
+          <li>₦500 per task</li>
+          <li>Referral reward: ₦1,000</li>
+        </ul>
+      </div>
+      
+      <div class="plan-option" onclick="selectUpgrade('silver', 20000)" id="plan-silver">
+        <div class="plan-header">
+          <div style="font-weight:600;">🥈 Silver Membership</div>
+          <div style="color:#a78bfa; font-weight:700;">₦20,000</div>
+        </div>
+        <ul class="plan-features">
+          <li>4 tasks per day</li>
+          <li>₦500 per task</li>
+          <li>Referral reward: ₦2,000</li>
+        </ul>
+      </div>
+      
+      <div class="plan-option current" onclick="selectUpgrade('gold', 30000)" id="plan-gold">
+        <div class="plan-header">
+          <div style="font-weight:600;">👑 Gold Membership</div>
+          <div style="color:#a78bfa; font-weight:700;">₦30,000</div>
+        </div>
+        <ul class="plan-features">
+          <li>7 tasks per day</li>
+          <li>₦500 per task</li>
+          <li>Referral reward: ₦3,000</li>
+        </ul>
+      </div>
+
+      <button onclick="proceedToPay()" style="width:100%; margin-top:8px;" id="payBtn" disabled>Select a plan</button>
+      <button onclick="document.getElementById('upgradeModal').classList.remove('show')" style="width:100%; background:#333; margin-top:8px;">Close</button>
+    </div>
   </div>
-</div>
 
-<div class="modal" id="editModal">
-  <div class="modal-content">
-    <h3>Edit Profile</h3>
-    <div class="form-group"><label>Name</label><input type="text" id="editName" placeholder="Your name"></div>
-    <div class="form-group"><label>Bio</label><input type="text" id="editBio" placeholder="Your bio"></div>
-    <div class="form-group"><label>Phone</label><input type="text" id="editPhone" placeholder="Your phone"></div>
-    <button class="modal-btn primary" onclick="saveProfile()">Save</button>
-    <button class="modal-btn secondary" onclick="closeModal('editModal')">Cancel</button>
+  <div class="notif-modal" id="notifModal">
+    <div class="notif-content">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3>Notifications</h3>
+        <button onclick="document.getElementById('notifModal').classList.remove('show')" style="background:none; color:#888; font-size:1.5rem; padding:0;">×</button>
+      </div>
+      <div id="notifList">
+        <div class="notif-item">
+          <h4>Welcome to ZBYTE!</h4>
+          <p>Welcome to ZBYTE. You can start your journey to earn money by completing tasks. Good luck!</p>
+        </div>
+      </div>
+    </div>
   </div>
-</div>
 
-<div class="modal" id="notifModal">
-  <div class="modal-content">
-    <h3>Notifications</h3>
-    <div id="notifList">Loading...</div>
-    <button class="modal-btn secondary" onclick="closeModal('notifModal')">Close</button>
-  </div>
-</div>
+  <nav class="nav">
+    <a href="#" onclick="showSection('home'); return false;" id="nav-home" class="active"><div class="nav-icon">🏠</div>Home</a>
+    <a href="#" onclick="showSection('tasks'); return false;" id="nav-tasks"><div class="nav-icon">📋</div>Tasks</a>
+    <a href="#" onclick="showSection('wallet'); return false;" id="nav-wallet"><div class="nav-icon">💰</div>Wallet</a>
+    <a href="/profile.html" id="nav-profile"><div class="nav-icon">👤</div>Profile</a>
+  </nav>
 
-<script>
-const token = localStorage.getItem('zbyte_token');
-if (!token) window.location.href = '/login.html';
+  <script>
+    var token = localStorage.getItem('zbyte_token') || localStorage.getItem('token');
+    if (!token) window.location.href = '/login.html';
 
-let userData = {};
-let completedTaskIds = [];
-let selectedPlan = null;
-let selectedAmount = 0;
+    var selectedUpgrade = null;
+    var selectedAmount = 0;
+    var currentMembership = 'gold';
+    var completedTaskIds = [];
 
-async function loadUser() {
-  try {
-    const res = await fetch('/api/user/me', { headers: { 'Authorization': 'Bearer ' + token } });
-    if (res.status === 401) { logout(); return; }
-    userData = await res.json();
-    completedTaskIds = userData.completedTasks || [];
-    document.getElementById('welcomeName').textContent = userData.name || 'MBF';
-    document.getElementById('profileName').textContent = userData.name || 'MBF';
-    document.getElementById('avatar').textContent = (userData.name || 'M').charAt(0).toUpperCase();
-    document.getElementById('profileAvatar').textContent = (userData.name || 'M').charAt(0).toUpperCase();
-    document.getElementById('taskWallet').textContent = '₦' + (userData.taskWallet || 0).toLocaleString();
-    document.getElementById('referralWallet').textContent = '₦' + (userData.referralWallet || 0).toLocaleString();
-    document.getElementById('tasksDone').textContent = completedTaskIds.length;
-    document.getElementById('referralCode').textContent = userData.referralCode || 'ADMIN01';
-    document.getElementById('referralLink').textContent = 'https://zbyte-production.up.railway.app/register.html?ref=' + (userData.referralCode || 'ADMIN01');
-    document.getElementById('walletBalance').textContent = '₦' + ((userData.taskWallet || 0) + (userData.referralWallet || 0)).toLocaleString() + '.00';
-    const membership = (userData.membership || 'gold').toLowerCase();
-    const badge = document.getElementById('membershipBadge');
-    if (membership.includes('gold')) badge.innerHTML = '👑 Gold Membership';
-    else if (membership.includes('silver')) badge.innerHTML = '🥈 Silver Membership';
-    else badge.innerHTML = '⭐ Premium Membership';
-    document.getElementById('currentPlan').textContent = membership.charAt(0).toUpperCase() + membership.slice(1);
-    localStorage.setItem('userName', userData.name || 'MBF');
-  } catch (e) { console.error(e); }
-}
-
-async function loadTasks() {
-  try {
-    const res = await fetch('/api/tasks', { headers: { 'Authorization': 'Bearer ' + token } });
-    const tasks = await res.json();
-    const list = document.getElementById('tasksList');
-    if (!tasks || tasks.length === 0) { list.innerHTML = '<p>No tasks available</p>'; return; }
-    list.innerHTML = tasks.map(t => {
-      const done = completedTaskIds.includes(t.id);
-      return '<div class="task-item"><div class="task-info"><h4>' + t.title + '</h4><p>' + t.description + '</p><div class="reward">+₦' + t.reward + '</div></div><button class="task-btn' + (done ? ' done' : '') + '" onclick="completeTask(' + t.id + ', this)"' + (done ? ' disabled' : '') + '>' + (done ? 'Done ✓' : 'GO →') + '</button></div>';
-    }).join('');
-  } catch (e) { document.getElementById('tasksList').innerHTML = '<p>Could not load tasks</p>'; }
-}
-
-async function completeTask(taskId, btn) {
-  btn.textContent = 'Working...';
-  btn.disabled = true;
-  try {
-    const res = await fetch('/api/tasks/complete', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: taskId }) });
-    const data = await res.json();
-    if (data.success) {
-      btn.textContent = 'Done ✓';
-      btn.classList.add('done');
-      completedTaskIds.push(taskId);
-      document.getElementById('taskWallet').textContent = '₦' + (data.taskWallet || 0).toLocaleString();
-      document.getElementById('tasksDone').textContent = data.tasksDone || completedTaskIds.length;
-      document.getElementById('walletBalance').textContent = '₦' + (data.taskWallet || 0).toLocaleString() + '.00';
-    } else {
-      alert(data.error || 'Could not complete task');
-      btn.textContent = 'GO →';
-      btn.disabled = false;
+    function showSection(section) {
+      document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+      document.querySelectorAll('.nav a').forEach(function(a) { a.classList.remove('active'); });
+      document.getElementById(section).classList.add('active');
+      var nav = document.getElementById('nav-' + section);
+      if (nav) nav.classList.add('active');
+      if (section === 'tasks') updateTaskButtons();
     }
-  } catch (e) { alert('Error'); btn.textContent = 'GO →'; btn.disabled = false; }
-}
 
-function showSection(name) {
-  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  document.getElementById(name + 'Section').classList.add('active');
-  event.target.closest('.nav-item')?.classList.add('active');
-  if (name === 'tasks') loadTasks();
-}
+    function copyReferral() {
+      var input = document.getElementById('referralLink');
+      input.select();
+      document.execCommand('copy');
+      alert('Referral link copied!');
+    }
 
-function showUpgrade() { document.getElementById('upgradeModal').classList.add('show'); }
-function showWithdraw() { document.getElementById('withdrawModal').classList.add('show'); }
-function showEditProfile() {
-  document.getElementById('editName').value = userData.name || '';
-  document.getElementById('editBio').value = userData.bio || '';
-  document.getElementById('editPhone').value = userData.phone || '';
-  document.getElementById('editModal').classList.add('show');
-}
-function showNotifications() {
-  document.getElementById('notifModal').classList.add('show');
-  fetch('/api/notifications', { headers: { 'Authorization': 'Bearer ' + token } })
-    .then(r => r.json())
-    .then(notifs => {
-      document.getElementById('notifList').innerHTML = notifs.map(n => '<div style="padding: 12px; background: #0a0a0f; border-radius: 8px; margin-bottom: 8px;"><strong>' + n.title + '</strong><p style="color: #888; font-size: 13px;">' + n.message + '</p></div>').join('') || '<p>No notifications</p>';
-    });
-}
-function showSecurity() { alert('Security settings coming soon'); }
-function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-function selectPlan(plan, amount) {
-  selectedPlan = plan;
-  selectedAmount = amount;
-  document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected'));
-  event.target.closest('.plan-card').classList.add('selected');
-}
-async function payUpgrade() {
-  if (!selectedPlan) { alert('Select a plan first'); return; }
-  const res = await fetch('/api/upgrade', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: selectedAmount, plan: selectedPlan }) });
-  const data = await res.json();
-  if (data.authorization_url) window.location.href = data.authorization_url;
-  else alert(data.error || 'Could not start payment');
-}
-async function submitWithdraw() {
-  const data = { walletType: document.getElementById('walletType').value, amount: parseFloat(document.getElementById('withdrawAmount').value), bankName: document.getElementById('bankName').value, accountNumber: document.getElementById('accountNumber').value, accountName: document.getElementById('accountName').value };
-  const res = await fetch('/api/withdraw', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-  const result = await res.json();
-  if (result.success) { alert('Withdrawal request submitted'); closeModal('withdrawModal'); loadUser(); }
-  else alert(result.error || 'Could not withdraw');
-}
-async function saveProfile() {
-  const data = { name: document.getElementById('editName').value, bio: document.getElementById('editBio').value, phone: document.getElementById('editPhone').value };
-  const res = await fetch('/api/user/update', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-  const result = await res.json();
-  if (result.success) { alert('Profile updated'); closeModal('editModal'); loadUser(); }
-  else alert(result.error || 'Could not update');
-}
-function copyReferral() {
-  navigator.clipboard.writeText(document.getElementById('referralLink').textContent);
-  alert('Link copied!');
-}
-function contactUs() { window.open('https://wa.me/2349010289211', '_blank'); }
-function logout() { localStorage.removeItem('zbyte_token'); localStorage.removeItem('userName'); window.location.href = '/login.html'; }
+    function showUpgrade() {
+      document.querySelectorAll('.plan-option').forEach(function(p) { p.classList.remove('current'); });
+      var planLower = currentMembership.toLowerCase();
+      if (planLower.indexOf('premium') !== -1) document.getElementById('plan-premium').classList.add('current');
+      else if (planLower.indexOf('silver') !== -1) document.getElementById('plan-silver').classList.add('current');
+      else if (planLower.indexOf('gold') !== -1) document.getElementById('plan-gold').classList.add('current');
+      document.getElementById('upgradeModal').classList.add('show');
+    }
 
-loadUser().then(() => loadTasks());
-</script>
+    function showNotifications() {
+      document.getElementById('notifModal').classList.add('show');
+      document.getElementById('bellBadge').style.display = 'none';
+      loadNotifications();
+    }
+
+    function loadNotifications() {
+      fetch('/api/notifications', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(notifs) {
+          var list = document.getElementById('notifList');
+          if (notifs && notifs.length > 0) {
+            list.innerHTML = notifs.map(function(n) {
+              return '<div class="notif-item"><h4>' + n.title + '</h4><p>' + n.message + '</p></div>';
+            }).join('');
+          }
+        }).catch(function() {});
+    }
+
+    function selectUpgrade(plan, amount) {
+      selectedUpgrade = plan;
+      selectedAmount = amount;
+      document.querySelectorAll('.plan-option').forEach(function(p) { p.classList.remove('selected'); });
+      document.getElementById('plan-' + plan).classList.add('selected');
+      document.getElementById('payBtn').disabled = false;
+      document.getElementById('payBtn').textContent = 'Pay ₦' + amount.toLocaleString();
+    }
+
+    function proceedToPay() {
+      if (!selectedUpgrade) return;
+      fetch('/api/upgrade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ membership: selectedUpgrade, amount: selectedAmount })
+      }).then(function(res) { return res.json(); }).then(function(result) {
+        if (result.authorization_url) window.location.href = result.authorization_url;
+        else alert('Payment link not available.');
+      }).catch(function() { alert('Error starting payment'); });
+    }
+
+    function updateMembershipBadge(plan) {
+      var badge = document.getElementById('membershipBadge');
+      var planLower = (plan || 'free').toLowerCase();
+      currentMembership = planLower;
+      badge.className = 'membership-badge ' + planLower;
+      document.getElementById('currentPlan').textContent = plan || 'Free';
+      if (planLower.indexOf('gold') !== -1) badge.innerHTML = '👑 Gold Membership';
+      else if (planLower.indexOf('silver') !== -1) badge.innerHTML = '🥈 Silver Membership';
+      else badge.innerHTML = '⭐ Premium Membership';
+    }
+
+    function updateTaskButtons() {
+      for (var i = 1; i <= 7; i++) {
+        var btn = document.getElementById('btn' + i);
+        if (btn) {
+          if (completedTaskIds.indexOf(i) !== -1) {
+            btn.textContent = 'Done ✓';
+            btn.classList.add('task-done');
+            btn.disabled = true;
+          } else {
+            btn.textContent = 'GO →';
+            btn.classList.remove('task-done');
+            btn.disabled = false;
+          }
+        }
+      }
+    }
+
+    function completeTask(taskId, btn) {
+      btn.textContent = 'Working...';
+      btn.disabled = true;
+      fetch('/api/tasks/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ taskId: taskId })
+      }).then(function(res) { return res.json(); }).then(function(data) {
+        if (data.success) {
+          btn.textContent = 'Done ✓';
+          btn.classList.add('task-done');
+          completedTaskIds.push(taskId);
+          document.getElementById('taskWallet').textContent = '₦' + (data.taskWallet || 0).toLocaleString();
+          document.getElementById('tasksDone').textContent = data.tasksDone || completedTaskIds.length;
+          document.getElementById('totalBalance').textContent = '₦' + (data.taskWallet || 0).toLocaleString() + '.00';
+        } else {
+          alert(data.error || 'Could not complete task');
+          btn.textContent = 'GO →';
+          btn.disabled = false;
+        }
+      }).catch(function() {
+        alert('Error');
+        btn.textContent = 'GO →';
+        btn.disabled = false;
+      });
+    }
+
+    function requestWithdrawal() {
+      var data = {
+        walletType: document.getElementById('walletType').value,
+        amount: parseFloat(document.getElementById('amount').value),
+        bankName: document.getElementById('bankName').value,
+        accountNumber: document.getElementById('accountNumber').value,
+        accountName: document.getElementById('accountName').value
+      };
+      fetch('/api/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(data)
+      }).then(function(res) { return res.json(); }).then(function(result) {
+        if (result.success) {
+          alert('Withdrawal request submitted');
+          document.getElementById('withdrawForm').style.display = 'none';
+          loadUser();
+        } else {
+          document.getElementById('withdrawError').textContent = result.error || 'Could not withdraw';
+        }
+      }).catch(function() {
+        document.getElementById('withdrawError').textContent = 'Error';
+      });
+    }
+
+    function loadUser() {
+      fetch('/api/user/me', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(res) {
+          if (res.status === 401) { logout(); return null; }
+          return res.json();
+        })
+        .then(function(data) {
+          if (!data) return;
+          completedTaskIds = data.completedTasks || [];
+          document.getElementById('welcomeName').textContent = data.name || 'MBF';
+          document.getElementById('avatar').textContent = (data.name || 'M').charAt(0).toUpperCase();
+          document.getElementById('taskWallet').textContent = '₦' + (data.taskWallet || 0).toLocaleString();
+          document.getElementById('referralWallet').textContent = '₦' + (data.referralWallet || 0).toLocaleString();
+          document.getElementById('tasksDone').textContent = completedTaskIds.length;
+          document.getElementById('refCode').textContent = data.referralCode || 'ADMIN01';
+          document.getElementById('referralLink').value = 'https://zbyte-production.up.railway.app/register.html?ref=' + (data.referralCode || 'ADMIN01');
+          document.getElementById('totalBalance').textContent = '₦' + ((data.taskWallet || 0) + (data.referralWallet || 0)).toLocaleString() + '.00';
+          updateMembershipBadge(data.membership || 'gold');
+          updateTaskButtons();
+        }).catch(function(e) { console.error(e); });
+    }
+
+    function logout() {
+      localStorage.removeItem('zbyte_token');
+      localStorage.removeItem('token');
+      window.location.href = '/login.html';
+    }
+
+    loadUser();
+  </script>
 </body>
 </html>
