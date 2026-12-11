@@ -9,7 +9,6 @@ const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || '';
 const THEOREMREACH_API_KEY = '814711df38d74faa18999e5ce2a1';
 const REGISTRATION_FEE = 5000;
 const MONTHLY_FEE = 5000;
-
 const ADMIN_TOKEN = 'admin-token-zbyte-2026-permanent';
 
 let pool = null;
@@ -18,7 +17,7 @@ let dbReady = false;
 try {
   const { Pool } = require('pg');
   pool = new Pool({ 
-    connectionString: 'postgresql://postgres:takrQQjimfvKIJNptRDtqetURbBNPsdP@postgres.railway.internal:5432/railway',
+    connectionString: process.env.DATABASE_URL || 'postgresql://postgres:takrQQjimfvKIJNptRDtqetURbBNPsdP@postgres.railway.internal:5432/railway',
     connectionTimeoutMillis: 5000
   });
   pool.on('error', function(err) { console.log('DB error:', err.message); });
@@ -237,13 +236,6 @@ const server = http.createServer(async function(req, res) {
     return;
   }
 
-  if (pathname === '/api/survey/link' && req.method === 'GET') {
-    const user = await getAuthUser(req);
-    if (!user) return send(res, 401, { error: 'Unauthorized' });
-    const surveyUrl = 'https://theoremreach.com/respondent_entry/direct?api_key=' + THEOREMREACH_API_KEY + '&user_id=' + encodeURIComponent(user.email);
-    return send(res, 200, { url: surveyUrl });
-  }
-
   var body = '';
   req.on('data', function(chunk) { body += chunk; if (body.length > 100000) req.destroy(); });
 
@@ -428,135 +420,204 @@ const server = http.createServer(async function(req, res) {
   }
 
   if (pathname === '/api/notifications' && req.method === 'GET') {
-    const welcome = [{ id: 'welcome', title: 'Welcome to ZBYTE!', message: 'Start earning by completing surveys. Good luck!', date: new Date().toISOString(), read: false }];
-    send(res, 200, welcome);
+    const user = await getAuthUser(req);
+    if (!user) return send(res, 401, { error: 'Unauthorized' });
+    
+    let notifications = [];
+    if (dbReady && pool) {
+      try {
+        const result = await pool.query('SELECT * FROM notifications WHERE user_id = $1 ORDER BY date DESC', [user.email]);
+        notifications = result.rows;
+      } catch (e) {}
+    }
+    if (notifications.length === 0) {
+      notifications = memData.notifications.filter(n => n.user_id === user.email);
+    }
+    
+    if (notifications.length === 0) {
+      notifications = [{ id: 'welcome', title: 'Welcome to ZBYTE!', message: 'Start earning by completing surveys. Good luck!', date: new Date().toISOString(), read: false }];
+    }
+    
+    send(res, 200, notifications);
     return;
   }
 
   if (pathname === '/api/admin/users' && req.method === 'GET') {
     try {
+      let users = [];
       if (dbReady && pool) {
         const result = await pool.query('SELECT * FROM users');
-        const users = result.rows.map(function(u) {
+        users = result.rows.map(function(u) {
           var completed = [];
           try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
-          return { name: u.name, email: u.email, phone: u.phone || '', taskWallet: parseInt(u.task_wallet) || 0, referralWallet: parseInt(u.referral_wallet) || 0, tasksDone: completed.length, paid: !!u.paid, isAdmin: !!u.is_admin };
+          return {
+            name: u.name,
+            email: u.email,
+            phone: u.phone || '',
+            membership: u.membership || '',
+            taskWallet: parseInt(u.task_wallet) || 0,
+            referralWallet: parseInt(u.referral_wallet) || 0,
+            tasksDone: completed.length,
+            paid: !!u.paid,
+            isAdmin: !!u.is_admin
+          };
         });
-        return send(res, 200, users);
+      } else {
+        users = memData.users.map(function(u) {
+          return {
+            name: u.name,
+            email: u.email,
+            phone: u.phone || '',
+            membership: u.membership || '',
+            taskWallet: u.taskWallet || 0,
+            referralWallet: u.referralWallet || 0,
+            tasksDone: (u.completedTasks || []).length,
+            paid: !!u.paid,
+            isAdmin: !!u.isAdmin
+          };
+        });
       }
-      const users = memData.users.map(function(u) {
-        return { name: u.name, email: u.email, phone: u.phone || '', taskWallet: u.taskWallet || 0, referralWallet: u.referralWallet || 0, tasksDone: (u.completedTasks || []).length, paid: !!u.paid, isAdmin: !!u.isAdmin };
-      });
       send(res, 200, users);
-    } catch (e) { send(res, 200, []); }
+    } catch (e) { send(res, 500, { error: 'Server error' }); }
     return;
   }
 
   if (pathname === '/api/admin/withdrawals' && req.method === 'GET') {
     try {
+      let withdrawals = [];
       if (dbReady && pool) {
         const result = await pool.query('SELECT * FROM withdrawals ORDER BY date DESC');
-        return send(res, 200, result.rows.map(function(w) {
-          return { id: w.id, userId: w.user_id, amount: w.amount, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, status: w.status, date: w.date };
-        }));
+        withdrawals = result.rows;
+      } else {
+        withdrawals = memData.withdrawals || [];
       }
-      send(res, 200, memData.withdrawals || []);
-    } catch (e) { send(res, 200, []); }
+      send(res, 200, withdrawals);
+    } catch (e) { send(res, 500, { error: 'Server error' }); }
     return;
   }
 
   if (pathname === '/api/admin/auto-approve' && req.method === 'POST') {
-    try {
-      if (dbReady && pool) {
+    const user = await getAuthUser(req);
+    if (!user || !(user.is_admin || user.isAdmin)) return send(res, 403, { error: 'Admin only' });
+    let count = 0;
+    if (dbReady && pool) {
+      try {
         const result = await pool.query("UPDATE withdrawals SET status = 'approved' WHERE status = 'pending' RETURNING id");
-        return send(res, 200, { success: true, count: result.rowCount });
-      }
-      var count = 0;
-      memData.withdrawals.forEach(function(w) { if (w.status === 'pending') { w.status = 'approved'; count++; } });
-      send(res, 200, { success: true, count: count });
-    } catch (e) { send(res, 500, { error: 'Server error' }); }
+        count = result.rowCount || 0;
+      } catch (e) {}
+    }
+    memData.withdrawals.forEach(function(w) {
+      if (w.status === 'pending') { w.status = 'approved'; count++; }
+    });
+    send(res, 200, { success: true, count: count });
     return;
   }
 
   if (pathname === '/api/admin/deduct-fee' && req.method === 'POST') {
-    try {
-      if (dbReady && pool) {
-        const result = await pool.query("UPDATE users SET task_wallet = task_wallet - $1, last_fee_date = $2 WHERE paid = true AND is_admin = false AND task_wallet >= $1 RETURNING email", [MONTHLY_FEE, getToday()]);
-        const count = result.rowCount;
-        const totalDeducted = count * MONTHLY_FEE;
-        await pool.query("UPDATE users SET task_wallet = task_wallet + $1 WHERE email = 'admin@zbyte.com.ng'", [totalDeducted]);
-        return send(res, 200, { success: true, count: count, totalDeducted: totalDeducted });
-      }
-      var count = 0;
-      var totalDeducted = 0;
-      memData.users.forEach(function(u) {
-        if (u.paid && !u.isAdmin && (u.taskWallet || 0) >= MONTHLY_FEE) {
-          u.taskWallet -= MONTHLY_FEE;
+    const user = await getAuthUser(req);
+    if (!user || !(user.is_admin || user.isAdmin)) return send(res, 403, { error: 'Admin only' });
+    let count = 0;
+    let totalDeducted = 0;
+    if (dbReady && pool) {
+      try {
+        const result = await pool.query('SELECT email, task_wallet FROM users WHERE paid = true');
+        for (const row of result.rows) {
+          const deduct = Math.min(MONTHLY_FEE, parseInt(row.task_wallet) || 0);
+          if (deduct > 0) {
+            await pool.query('UPDATE users SET task_wallet = task_wallet - $1, last_fee_date = $2 WHERE email = $3', [deduct, getToday(), row.email]);
+            totalDeducted += deduct;
+            count++;
+          }
+        }
+      } catch (e) {}
+    }
+    memData.users.forEach(function(u) {
+      if (u.paid) {
+        const deduct = Math.min(MONTHLY_FEE, u.taskWallet || 0);
+        if (deduct > 0) {
+          u.taskWallet = (u.taskWallet || 0) - deduct;
           u.lastFeeDate = getToday();
-          totalDeducted += MONTHLY_FEE;
+          totalDeducted += deduct;
           count++;
         }
-      });
-      var admin = memData.users.find(function(u) { return u.email === 'admin@zbyte.com.ng'; });
-      if (admin) admin.taskWallet = (admin.taskWallet || 0) + totalDeducted;
-      send(res, 200, { success: true, count: count, totalDeducted: totalDeducted });
-    } catch (e) { send(res, 500, { error: 'Server error' }); }
+      }
+    });
+    send(res, 200, { success: true, count: count, totalDeducted: totalDeducted });
     return;
   }
 
-  if (pathname === '/api/admin/activate' && req.method === 'POST') {
+  if (pathname === '/api/admin/send-message' && req.method === 'POST') {
+    const user = await getAuthUser(req);
+    if (!user || !(user.is_admin || user.isAdmin)) return send(res, 403, { error: 'Admin only' });
+    
     req.on('end', async function() {
       try {
         const parsed = JSON.parse(body);
-        const email = sanitize(parsed.email).toLowerCase();
+        const title = sanitize(parsed.title);
+        const message = sanitize(parsed.body);
+        const target = parsed.target || 'all';
+        
+        if (!title || !message) return send(res, 400, { error: 'Missing title or message' });
+        
+        let count = 0;
         if (dbReady && pool) {
-          try { await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]); } catch (e) {}
+          try {
+            if (target === 'all') {
+              const result = await pool.query('SELECT email FROM users WHERE paid = true');
+              for (const row of result.rows) {
+                await pool.query('INSERT INTO notifications (id, user_id, title, message, date, read) VALUES ($1, $2, $3, $4, $5, $6)',
+                  [Date.now().toString() + Math.random().toString(36).slice(2), row.email, title, message, new Date().toISOString(), false]);
+                count++;
+              }
+            } else {
+              await pool.query('INSERT INTO notifications (id, user_id, title, message, date, read) VALUES ($1, $2, $3, $4, $5, $6)',
+                [Date.now().toString(), target, title, message, new Date().toISOString(), false]);
+              count = 1;
+            }
+          } catch (e) {}
         }
-        var memUser = memData.users.find(function(u) { return u.email === email; });
-        if (memUser) memUser.paid = true;
-        send(res, 200, { success: true });
+        
+        if (count === 0) {
+          const usersToNotify = target === 'all' 
+            ? memData.users.filter(u => u.paid) 
+            : memData.users.filter(u => u.email === target);
+          usersToNotify.forEach(u => {
+            memData.notifications.push({
+              id: Date.now().toString() + Math.random().toString(36).slice(2),
+              user_id: u.email,
+              title: title,
+              message: message,
+              date: new Date().toISOString(),
+              read: false
+            });
+            count++;
+          });
+        }
+        
+        send(res, 200, { success: true, count: count });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
     return;
   }
 
   if (pathname === '/api/admin/delete-user' && req.method === 'POST') {
+    const user = await getAuthUser(req);
+    if (!user || !(user.is_admin || user.isAdmin)) return send(res, 403, { error: 'Admin only' });
+    
     req.on('end', async function() {
       try {
         const parsed = JSON.parse(body);
-        if (dbReady && pool) {
-          try { await pool.query('DELETE FROM users WHERE email = $1 AND is_admin = false', [parsed.email]); } catch (e) {}
-        }
-        memData.users = memData.users.filter(function(u) { return u.email !== parsed.email || u.isAdmin; });
-        send(res, 200, { success: true });
-      } catch (e) { send(res, 500, { error: 'Server error' }); }
-    });
-    return;
-  }
-
-  if (pathname === '/api/admin/send-message' && req.method === 'POST') {
-    req.on('end', async function() {
-      try {
-        const parsed = JSON.parse(body);
-        const title = sanitize(parsed.title);
-        const msgBody = sanitize(parsed.body);
-        if (!title || !msgBody) return send(res, 400, { error: 'Missing title or body' });
-        var count = 0;
+        const email = sanitize(parsed.email).toLowerCase();
+        if (!email) return send(res, 400, { error: 'Email required' });
+        
         if (dbReady && pool) {
           try {
-            const result = await pool.query('SELECT email FROM users');
-            for (var i = 0; i < result.rows.length; i++) {
-              await pool.query('INSERT INTO notifications (id, user_id, title, message, date, read) VALUES ($1, $2, $3, $4, $5, $6)',
-                [Date.now().toString() + Math.random().toString(36).slice(2, 6), result.rows[i].email, title, msgBody, new Date().toISOString(), false]);
-              count++;
-            }
+            await pool.query('DELETE FROM users WHERE email = $1 AND paid = false', [email]);
           } catch (e) {}
         }
-        memData.users.forEach(function(u) {
-          memData.notifications.push({ id: Date.now().toString() + Math.random(), userId: u.email, title: title, message: msgBody, date: new Date().toISOString(), read: false });
-          count++;
-        });
-        send(res, 200, { success: true, count: count });
+        memData.users = memData.users.filter(u => !(u.email === email && !u.paid));
+        
+        send(res, 200, { success: true });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
     return;
@@ -566,9 +627,8 @@ const server = http.createServer(async function(req, res) {
 });
 
 initDb().then(function() {
-  return ensureAdmin();
-}).then(function() {
-  server.listen(PORT, function() { console.log('Server running on port ' + PORT); });
-}).catch(function(err) {
-  server.listen(PORT, function() { console.log('Server running on port ' + PORT); });
+  ensureAdmin();
+  server.listen(PORT, function() {
+    console.log('Server running on port ' + PORT);
+  });
 });
