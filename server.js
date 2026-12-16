@@ -6,10 +6,10 @@ const https = require('https');
 
 const PORT = process.env.PORT || 3000;
 const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || '';
-const THEOREMREACH_API_KEY = '814711df38d74faa18999e5ce2a1';
 const REGISTRATION_FEE = 5000;
 const MONTHLY_FEE = 5000;
 const ADMIN_TOKEN = 'admin-token-zbyte-2026-permanent';
+const RAPIDOREACH_APP_ID = 'nPNXIV3kbXL';
 
 let pool = null;
 let dbReady = false;
@@ -209,26 +209,28 @@ const server = http.createServer(async function(req, res) {
     return;
   }
 
-  if (pathname === '/api/theoremreach/callback' && req.method === 'GET') {
-    const userId = url.searchParams.get('user_id') || '';
-    if (userId) {
+  if (pathname === '/api/rapidoreach/callback' && req.method === 'GET') {
+    const userId = url.searchParams.get('user_id') || url.searchParams.get('uid') || '';
+    const status = url.searchParams.get('status') || '';
+    if (userId && (status === '1' || status === 'completed' || url.searchParams.get('amount'))) {
+      const rewardNaira = 500;
       if (dbReady && pool) {
         try {
-          const result = await pool.query('SELECT * FROM users WHERE email = $1 OR referral_code = $1', [userId.toLowerCase()]);
+          const result = await pool.query('SELECT * FROM users WHERE email = $1', [userId.toLowerCase()]);
           if (result.rows.length > 0) {
             const user = result.rows[0];
             var completed = [];
             try { completed = JSON.parse(user.completed_tasks || '[]'); } catch (e) { completed = []; }
-            completed.push('survey_' + Date.now());
-            await pool.query('UPDATE users SET task_wallet = COALESCE(task_wallet, 0) + 500, completed_tasks = $1 WHERE email = $2', [JSON.stringify(completed), user.email]);
+            completed.push('rapidoreach_' + Date.now());
+            await pool.query('UPDATE users SET task_wallet = COALESCE(task_wallet, 0) + $1, completed_tasks = $2 WHERE email = $3', [rewardNaira, JSON.stringify(completed), user.email]);
           }
         } catch (e) {}
       }
       var memUser = memData.users.find(function(u) { return u.email === userId.toLowerCase(); });
       if (memUser) {
-        memUser.taskWallet = (memUser.taskWallet || 0) + 500;
+        memUser.taskWallet = (memUser.taskWallet || 0) + rewardNaira;
         memUser.completedTasks = memUser.completedTasks || [];
-        memUser.completedTasks.push('survey_' + Date.now());
+        memUser.completedTasks.push('rapidoreach_' + Date.now());
       }
     }
     res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -376,7 +378,8 @@ const server = http.createServer(async function(req, res) {
   if (pathname === '/api/survey/link' && req.method === 'GET') {
     const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
-    const surveyUrl = 'https://theoremreach.com/respondent_entry/direct?api_key=' + THEOREMREACH_API_KEY + '&user_id=' + encodeURIComponent(user.email);
+    const userId = encodeURIComponent(user.email);
+    const surveyUrl = 'https://www.rapidoreach.com/offerwall?app_id=' + RAPIDOREACH_APP_ID + '&user_id=' + userId;
     return send(res, 200, { url: surveyUrl });
   }
 
