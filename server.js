@@ -379,7 +379,7 @@ const server = http.createServer(async function(req, res) {
     const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
     const userId = encodeURIComponent(user.email);
-    const surveyUrl = 'https://www.rapidoreach.com/offerwall?app_id=' + RAPIDOREACH_APP_ID + '&user_id=' + userId;
+    const surveyUrl = 'https://www.rapidoreach.com/web/offerwall?app_id=' + RAPIDOREACH_APP_ID + '&user_id=' + userId;
     return send(res, 200, { url: surveyUrl });
   }
 
