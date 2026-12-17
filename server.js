@@ -10,6 +10,7 @@ const REGISTRATION_FEE = 5000;
 const MONTHLY_FEE = 5000;
 const ADMIN_TOKEN = 'admin-token-zbyte-2026-permanent';
 const RAPIDOREACH_APP_ID = 'nPNXIV3kbXL';
+const RAPIDOREACH_APP_KEY = '725e6a89146b09b1cdbbfb42fc3602ba';
 
 let pool = null;
 let dbReady = false;
@@ -378,8 +379,11 @@ const server = http.createServer(async function(req, res) {
   if (pathname === '/api/survey/link' && req.method === 'GET') {
     const user = await getAuthUser(req);
     if (!user) return send(res, 401, { error: 'Unauthorized' });
-    const userId = encodeURIComponent(user.email);
-    const surveyUrl = 'https://www.rapidoreach.com/web/offerwall?app_id=' + RAPIDOREACH_APP_ID + '&user_id=' + userId;
+    const internalUserId = user.email;
+    const stringToHash = internalUserId + '-' + RAPIDOREACH_APP_ID + '-' + RAPIDOREACH_APP_KEY;
+    const checksum = crypto.createHash('md5').update(stringToHash).digest('hex');
+    const uid = encodeURIComponent(internalUserId + '-' + RAPIDOREACH_APP_ID + '-' + checksum);
+    const surveyUrl = 'https://www.rapidoreach.com/ofw/?user_id=' + uid;
     return send(res, 200, { url: surveyUrl });
   }
 
