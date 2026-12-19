@@ -147,7 +147,11 @@ async function ensureAdmin() {
 
 function paystackInitialize(email, amount, callback) {
   if (!PAYSTACK_SECRET) return callback(new Error('No Paystack key'));
-  const postData = JSON.stringify({ email: email, amount: amount * 100, callback_url: 'https://zbyte-production.up.railway.app/dashboard.html' });
+  const postData = JSON.stringify({ 
+    email: email, 
+    amount: amount * 100, 
+    callback_url: 'https://zbyte-production.up.railway.app/api/paystack/verify?email=' + encodeURIComponent(email)
+  });
   const options = { hostname: 'api.paystack.co', path: '/transaction/initialize', method: 'POST', headers: { Authorization: 'Bearer ' + PAYSTACK_SECRET, 'Content-Type': 'application/json', 'Content-Length': postData.length } };
   const req = https.request(options, function(res) {
     var body = '';
@@ -207,6 +211,48 @@ const server = http.createServer(async function(req, res) {
     }
     memData.users.forEach(function(u) { u.completedTasks = []; u.lastTaskReset = getToday(); });
     send(res, 200, { success: true, message: 'All tasks reset' });
+    return;
+  }
+
+  if (pathname === '/api/paystack/verify' && req.method === 'GET') {
+    const email = url.searchParams.get('email') || '';
+    const reference = url.searchParams.get('reference') || url.searchParams.get('trxref') || '';
+    if (!email || !reference) {
+      res.writeHead(302, { Location: '/login.html' });
+      res.end();
+      return;
+    }
+    const options = {
+      hostname: 'api.paystack.co',
+      path: '/transaction/verify/' + encodeURIComponent(reference),
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + PAYSTACK_SECRET }
+    };
+    const verifyReq = https.request(options, function(payRes) {
+      var body = '';
+      payRes.on('data', function(chunk) { body += chunk; });
+      payRes.on('end', async function() {
+        try {
+          const result = JSON.parse(body);
+          if (result.status && result.data && result.data.status === 'success') {
+            if (dbReady && pool) {
+              try {
+                await pool.query('UPDATE users SET paid = true WHERE email = $1', [email.toLowerCase()]);
+              } catch (e) {}
+            }
+            var memUser = memData.users.find(function(u) { return u.email === email.toLowerCase(); });
+            if (memUser) memUser.paid = true;
+          }
+        } catch (e) {}
+        res.writeHead(302, { Location: '/login.html' });
+        res.end();
+      });
+    });
+    verifyReq.on('error', function() {
+      res.writeHead(302, { Location: '/login.html' });
+      res.end();
+    });
+    verifyReq.end();
     return;
   }
 
@@ -273,6 +319,7 @@ const server = http.createServer(async function(req, res) {
         }
         var memUser = memData.users.find(function(u) { return u.email === cleanEmail; });
         if (!memUser) return send(res, 401, { error: 'Invalid credentials' });
+        if (!memUser.paid) return send(res, 403, { error: 'Payment required' });
         memUser.token = token;
         send(res, 200, { token: token, name: memUser.name });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
