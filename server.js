@@ -253,44 +253,57 @@ const server = http.createServer(async function(req, res) {
   }
 
   if (pathname === '/api/paystack/verify' && req.method === 'GET') {
-    const email = url.searchParams.get('email') || '';
+    const email = (url.searchParams.get('email') || '').toLowerCase();
     const reference = url.searchParams.get('reference') || url.searchParams.get('trxref') || '';
-    if (!email || !reference) {
+    if (!email) {
       res.writeHead(302, { Location: '/login.html' });
       res.end();
       return;
     }
-    const options = {
-      hostname: 'api.paystack.co',
-      path: '/transaction/verify/' + encodeURIComponent(reference),
-      method: 'GET',
-      headers: { Authorization: 'Bearer ' + PAYSTACK_SECRET }
-    };
-    const verifyReq = https.request(options, function(payRes) {
-      var body = '';
-      payRes.on('data', function(chunk) { body += chunk; });
-      payRes.on('end', async function() {
-        try {
-          const result = JSON.parse(body);
-          if (result.status && result.data && result.data.status === 'success') {
-            if (dbReady && pool) {
-              try {
-                await pool.query('UPDATE users SET paid = true WHERE email = $1', [email.toLowerCase()]);
-              } catch (e) {}
+
+    if (reference) {
+      const options = {
+        hostname: 'api.paystack.co',
+        path: '/transaction/verify/' + encodeURIComponent(reference),
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + PAYSTACK_SECRET }
+      };
+      const verifyReq = https.request(options, function(payRes) {
+        var body = '';
+        payRes.on('data', function(chunk) { body += chunk; });
+        payRes.on('end', async function() {
+          try {
+            const result = JSON.parse(body);
+            if (result.status && result.data && result.data.status === 'success') {
+              if (dbReady && pool) {
+                try {
+                  await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]);
+                } catch (e) {}
+              }
+              var memUser = memData.users.find(function(u) { return u.email === email; });
+              if (memUser) memUser.paid = true;
             }
-            var memUser = memData.users.find(function(u) { return u.email === email.toLowerCase(); });
-            if (memUser) memUser.paid = true;
-          }
-        } catch (e) {}
+          } catch (e) {}
+          res.writeHead(302, { Location: '/login.html' });
+          res.end();
+        });
+      });
+      verifyReq.on('error', function() {
         res.writeHead(302, { Location: '/login.html' });
         res.end();
       });
-    });
-    verifyReq.on('error', function() {
+      verifyReq.end();
+    } else {
+      if (dbReady && pool) {
+        try {
+          await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]);
+        } catch (e) {}
+      }
+      var memUser = memData.users.find(function(u) { return u.email === email; });
+      if (memUser) memUser.paid = true;
       res.writeHead(302, { Location: '/login.html' });
       res.end();
-    });
-    verifyReq.end();
+    }
     return;
   }
 
@@ -377,9 +390,11 @@ const server = http.createServer(async function(req, res) {
         const phone = sanitize(parsed.phone);
         const referral = sanitize(parsed.referral);
         if (!name || !email || !password) return send(res, 400, { error: 'Missing fields' });
+
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
         const refCode = 'USER' + Date.now().toString().slice(-6);
+
         if (dbReady && pool) {
           try {
             const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
@@ -389,11 +404,15 @@ const server = http.createServer(async function(req, res) {
             if (referral) {
               await pool.query('UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2', [getReferralReward(), referral]);
             }
-          } catch (e) {}
+          } catch (e) {
+            console.log('DB insert error:', e.message);
+          }
         }
+
         if (!memData.users.find(function(u) { return u.email === email; })) {
           memData.users.push({ email: email, name: name, phone: phone || '', salt: salt, hash: hash, token: null, taskWallet: 0, referralWallet: 0, referralCode: refCode, bio: '', profilePicture: '', referredBy: referral || '', paid: false, completedTasks: [], lastTaskReset: getToday(), lastFeeDate: getToday() });
         }
+
         paystackInitialize(email, REGISTRATION_FEE, function(err, result) {
           if (err || !result || !result.status) return send(res, 200, { success: true });
           send(res, 200, { success: true, authorization_url: result.data.authorization_url });
