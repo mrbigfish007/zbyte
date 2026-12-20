@@ -218,17 +218,18 @@ const server = http.createServer(async function(req, res) {
     const email = (url.searchParams.get('email') || '').toLowerCase();
     if (!email) return send(res, 400, { error: 'Email required' });
 
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.pbkdf2Sync('password123', salt, 100000, 64, 'sha512').toString('hex');
+
     if (dbReady && pool) {
       try {
         const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
         if (existing.rows.length === 0) {
-          const salt = crypto.randomBytes(16).toString('hex');
-          const hash = crypto.pbkdf2Sync('password123', salt, 100000, 64, 'sha512').toString('hex');
           const refCode = 'USER' + Date.now().toString().slice(-6);
           await pool.query('INSERT INTO users (email, name, salt, hash, referral_code, paid, last_task_reset, last_fee_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
             [email, 'User', salt, hash, refCode, true, getToday(), getToday()]);
         } else {
-          await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]);
+          await pool.query('UPDATE users SET paid = true, salt = $1, hash = $2 WHERE email = $3', [salt, hash, email]);
         }
       } catch (e) {}
     }
@@ -236,26 +237,18 @@ const server = http.createServer(async function(req, res) {
     var memUser = memData.users.find(function(u) { return u.email === email; });
     if (!memUser) {
       memData.users.push({
-        email: email,
-        name: 'User',
-        salt: '',
-        hash: '',
-        token: null,
-        taskWallet: 0,
-        referralWallet: 0,
-        referralCode: 'USER' + Date.now().toString().slice(-6),
-        bio: '',
-        profilePicture: '',
-        paid: true,
-        completedTasks: [],
-        lastTaskReset: getToday(),
-        lastFeeDate: getToday()
+        email: email, name: 'User', salt: salt, hash: hash, token: null,
+        taskWallet: 0, referralWallet: 0, referralCode: 'USER' + Date.now().toString().slice(-6),
+        bio: '', profilePicture: '', paid: true, completedTasks: [],
+        lastTaskReset: getToday(), lastFeeDate: getToday()
       });
     } else {
       memUser.paid = true;
+      memUser.salt = salt;
+      memUser.hash = hash;
     }
 
-    send(res, 200, { success: true, message: 'Account activated for ' + email });
+    send(res, 200, { success: true, message: 'Account activated and password set to password123 for ' + email });
     return;
   }
 
@@ -365,6 +358,8 @@ const server = http.createServer(async function(req, res) {
         var memUser = memData.users.find(function(u) { return u.email === cleanEmail; });
         if (!memUser) return send(res, 401, { error: 'Invalid credentials' });
         if (!memUser.paid) return send(res, 403, { error: 'Payment required' });
+        const hash = crypto.pbkdf2Sync(password, memUser.salt || '', 100000, 64, 'sha512').toString('hex');
+        if (hash !== memUser.hash) return send(res, 401, { error: 'Invalid credentials' });
         memUser.token = token;
         send(res, 200, { token: token, name: memUser.name });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
