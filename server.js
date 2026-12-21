@@ -214,54 +214,11 @@ const server = http.createServer(async function(req, res) {
     return;
   }
 
-  if (pathname === '/api/admin/force-activate' && req.method === 'GET') {
-    const email = (url.searchParams.get('email') || '').toLowerCase();
-    if (!email) return send(res, 400, { error: 'Email required' });
-
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync('password123', salt, 100000, 64, 'sha512').toString('hex');
-
-    if (dbReady && pool) {
-      try {
-        const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
-        if (existing.rows.length === 0) {
-          const refCode = 'USER' + Date.now().toString().slice(-6);
-          await pool.query('INSERT INTO users (email, name, salt, hash, referral_code, paid, last_task_reset, last_fee_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-            [email, 'User', salt, hash, refCode, true, getToday(), getToday()]);
-        } else {
-          await pool.query('UPDATE users SET paid = true, salt = $1, hash = $2 WHERE email = $3', [salt, hash, email]);
-        }
-      } catch (e) {}
-    }
-
-    var memUser = memData.users.find(function(u) { return u.email === email; });
-    if (!memUser) {
-      memData.users.push({
-        email: email, name: 'User', salt: salt, hash: hash, token: null,
-        taskWallet: 0, referralWallet: 0, referralCode: 'USER' + Date.now().toString().slice(-6),
-        bio: '', profilePicture: '', paid: true, completedTasks: [],
-        lastTaskReset: getToday(), lastFeeDate: getToday()
-      });
-    } else {
-      memUser.paid = true;
-      memUser.salt = salt;
-      memUser.hash = hash;
-    }
-
-    send(res, 200, { success: true, message: 'Account activated and password set to password123 for ' + email });
-    return;
-  }
-
   if (pathname === '/api/paystack/verify' && req.method === 'GET') {
     const email = (url.searchParams.get('email') || '').toLowerCase();
     const reference = url.searchParams.get('reference') || url.searchParams.get('trxref') || '';
-    if (!email) {
-      res.writeHead(302, { Location: '/login.html' });
-      res.end();
-      return;
-    }
 
-    if (reference) {
+    if (email && reference && PAYSTACK_SECRET) {
       const options = {
         hostname: 'api.paystack.co',
         path: '/transaction/verify/' + encodeURIComponent(reference),
@@ -276,9 +233,7 @@ const server = http.createServer(async function(req, res) {
             const result = JSON.parse(body);
             if (result.status && result.data && result.data.status === 'success') {
               if (dbReady && pool) {
-                try {
-                  await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]);
-                } catch (e) {}
+                try { await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]); } catch (e) {}
               }
               var memUser = memData.users.find(function(u) { return u.email === email; });
               if (memUser) memUser.paid = true;
@@ -293,14 +248,15 @@ const server = http.createServer(async function(req, res) {
         res.end();
       });
       verifyReq.end();
-    } else {
+    } else if (email) {
       if (dbReady && pool) {
-        try {
-          await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]);
-        } catch (e) {}
+        try { await pool.query('UPDATE users SET paid = true WHERE email = $1', [email]); } catch (e) {}
       }
       var memUser = memData.users.find(function(u) { return u.email === email; });
       if (memUser) memUser.paid = true;
+      res.writeHead(302, { Location: '/login.html' });
+      res.end();
+    } else {
       res.writeHead(302, { Location: '/login.html' });
       res.end();
     }
@@ -380,6 +336,40 @@ const server = http.createServer(async function(req, res) {
     return;
   }
 
+  if (pathname === '/api/auth/forgot-password' && req.method === 'POST') {
+    req.on('end', async function() {
+      try {
+        const parsed = JSON.parse(body);
+        const email = sanitize(parsed.email).toLowerCase();
+        if (!email) return send(res, 400, { error: 'Email required' });
+
+        const salt = crypto.randomBytes(16).toString('hex');
+        const newPassword = 'reset' + Math.floor(1000 + Math.random() * 9000);
+        const hash = crypto.pbkdf2Sync(newPassword, salt, 100000, 64, 'sha512').toString('hex');
+
+        let updated = false;
+        if (dbReady && pool) {
+          try {
+            const result = await pool.query('UPDATE users SET salt = $1, hash = $2 WHERE email = $3 RETURNING email', [salt, hash, email]);
+            if (result.rowCount > 0) updated = true;
+          } catch (e) {}
+        }
+
+        var memUser = memData.users.find(function(u) { return u.email === email; });
+        if (memUser) {
+          memUser.salt = salt;
+          memUser.hash = hash;
+          updated = true;
+        }
+
+        if (!updated) return send(res, 404, { error: 'Email not found' });
+
+        send(res, 200, { success: true, message: 'Password reset. New temporary password is: ' + newPassword });
+      } catch (e) { send(res, 500, { error: 'Server error' }); }
+    });
+    return;
+  }
+
   if (pathname === '/api/auth/register' && req.method === 'POST') {
     req.on('end', async function() {
       try {
@@ -404,9 +394,7 @@ const server = http.createServer(async function(req, res) {
             if (referral) {
               await pool.query('UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2', [getReferralReward(), referral]);
             }
-          } catch (e) {
-            console.log('DB insert error:', e.message);
-          }
+          } catch (e) {}
         }
 
         if (!memData.users.find(function(u) { return u.email === email; })) {
