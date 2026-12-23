@@ -339,7 +339,7 @@ const server = http.createServer(async function(req, res) {
         const parsed = JSON.parse(body);
         const cleanEmail = sanitize(parsed.email).toLowerCase();
         const password = parsed.password || '';
-        
+
         if (cleanEmail === 'admin@zbyte.com.ng' && password === 'admin') {
           if (dbReady && pool) {
             try { await pool.query('UPDATE users SET token = $1 WHERE email = $2', [ADMIN_TOKEN, cleanEmail]); } catch (e) {}
@@ -348,27 +348,34 @@ const server = http.createServer(async function(req, res) {
           if (memUser) memUser.token = ADMIN_TOKEN;
           return send(res, 200, { token: ADMIN_TOKEN, name: 'MBF' });
         }
-        
+
         const token = crypto.randomBytes(32).toString('hex');
+        let user = null;
+
         if (dbReady && pool) {
           try {
             const result = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
-            const user = result.rows[0];
-            if (!user) return send(res, 401, { error: 'Invalid credentials' });
-            if (!user.paid) return send(res, 403, { error: 'Payment required' });
-            const hash = crypto.pbkdf2Sync(password, user.salt || '', 100000, 64, 'sha512').toString('hex');
-            if (hash !== user.hash) return send(res, 401, { error: 'Invalid credentials' });
-            await pool.query('UPDATE users SET token = $1 WHERE email = $2', [token, cleanEmail]);
-            return send(res, 200, { token: token, name: user.name });
+            if (result.rows.length > 0) user = result.rows[0];
           } catch (e) {}
         }
+
+        if (!user) {
+          user = memData.users.find(function(u) { return u.email === cleanEmail; });
+        }
+
+        if (!user) return send(res, 401, { error: 'Invalid credentials' });
+        if (!user.paid) return send(res, 403, { error: 'Payment required' });
+
+        const hash = crypto.pbkdf2Sync(password, user.salt || '', 100000, 64, 'sha512').toString('hex');
+        if (hash !== user.hash) return send(res, 401, { error: 'Invalid credentials' });
+
+        if (dbReady && pool) {
+          try { await pool.query('UPDATE users SET token = $1 WHERE email = $2', [token, cleanEmail]); } catch (e) {}
+        }
         var memUser = memData.users.find(function(u) { return u.email === cleanEmail; });
-        if (!memUser) return send(res, 401, { error: 'Invalid credentials' });
-        if (!memUser.paid) return send(res, 403, { error: 'Payment required' });
-        const hash = crypto.pbkdf2Sync(password, memUser.salt || '', 100000, 64, 'sha512').toString('hex');
-        if (hash !== memUser.hash) return send(res, 401, { error: 'Invalid credentials' });
-        memUser.token = token;
-        send(res, 200, { token: token, name: memUser.name });
+        if (memUser) memUser.token = token;
+
+        send(res, 200, { token: token, name: user.name || 'User' });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
     return;
