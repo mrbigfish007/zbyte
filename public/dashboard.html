@@ -72,6 +72,14 @@
         <p>Welcome back! Start earning by completing surveys.</p>
       </div>
 
+      <div style="background:#1e293b; padding:16px; border-radius:12px; margin-bottom:16px; text-align:center;">
+        <p style="color:#cbd5e1; font-size:0.9rem; margin-bottom:10px;">Claim your daily reward</p>
+        <button id="claimBtn" onclick="claimDaily()" style="background:linear-gradient(135deg,#22c55e,#16a34a); color:white; border:none; padding:12px 24px; border-radius:8px; font-weight:600; cursor:pointer;">
+          Claim ₦2,000
+        </button>
+        <p id="claimMsg" style="font-size:0.85rem; margin-top:8px;"></p>
+      </div>
+
       <div class="banner">
         <div class="banner-z">Z</div>
         <div class="banner-badge">✨ EARN MONEY</div>
@@ -219,6 +227,31 @@
           if (data.url) window.open(data.url, '_blank');
           else alert('Survey not available right now. Try again later.');
         }).catch(function() { alert('Could not load survey'); });
+    }
+
+    function claimDaily() {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/daily-claim', true);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          try {
+            var res = JSON.parse(xhr.responseText);
+            var msg = document.getElementById('claimMsg');
+            if (xhr.status === 200) {
+              msg.style.color = '#22c55e';
+              msg.textContent = 'Claimed ₦' + res.amount + '!';
+              document.getElementById('claimBtn').disabled = true;
+              document.getElementById('claimBtn').textContent = 'Claimed Today';
+              loadUser();
+            } else {
+              msg.style.color = '#ef4444';
+              msg.textContent = res.error || 'Already claimed today';
+            }
+          } catch (e) {}
+        }
+      };
+      xhr.send();
     }
 
     function requestWithdrawal() {
