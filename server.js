@@ -35,7 +35,7 @@ let memData = {
     salt: '',
     hash: '',
     token: ADMIN_TOKEN,
-    taskWallet: 3500,
+    taskWallet: 0,
     referralWallet: 0,
     referralCode: 'ADMIN01',
     bio: '',
@@ -140,7 +140,7 @@ async function ensureAdmin() {
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
         await pool.query('INSERT INTO users (email, name, salt, hash, token, referral_code, phone, is_admin, paid, task_wallet, completed_tasks, last_task_reset, last_fee_date, last_claim_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)',
-          [adminEmail, 'MBF', salt, hash, ADMIN_TOKEN, 'ADMIN01', '09010289211', true, true, 3500, '[]', getToday(), getToday(), '']);
+          [adminEmail, 'MBF', salt, hash, ADMIN_TOKEN, 'ADMIN01', '09010289211', true, true, 0, '[]', getToday(), getToday(), '']);
       } else {
         await pool.query('UPDATE users SET token = $1, is_admin = true, paid = true WHERE email = $2', [ADMIN_TOKEN, adminEmail]);
       }
@@ -206,6 +206,26 @@ const server = http.createServer(async function(req, res) {
       fs.createReadStream(fullPath).pipe(res);
       return;
     }
+  }
+
+  if (pathname === '/api/reset-claim' && req.method === 'GET') {
+    const email = (url.searchParams.get('email') || 'admin@zbyte.com.ng').toLowerCase();
+
+    if (dbReady && pool) {
+      try {
+        await pool.query('UPDATE users SET last_claim_date = $1, task_wallet = 0, completed_tasks = $2 WHERE email = $3', ['', '[]', email]);
+      } catch (e) {}
+    }
+
+    var memUser = memData.users.find(function(u) { return u.email === email; });
+    if (memUser) {
+      memUser.lastClaimDate = '';
+      memUser.taskWallet = 0;
+      memUser.completedTasks = [];
+    }
+
+    send(res, 200, { success: true, message: 'Claim reset for ' + email });
+    return;
   }
 
   if (pathname === '/api/force-reset' && req.method === 'GET') {
