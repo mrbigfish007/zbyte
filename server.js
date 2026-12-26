@@ -520,7 +520,9 @@ const server = http.createServer(async function(req, res) {
     if (dbReady && pool) {
       try {
         await pool.query('UPDATE users SET task_wallet = COALESCE(task_wallet, 0) + $1, last_claim_date = $2 WHERE email = $3', [DAILY_CLAIM, today, user.email]);
-      } catch (e) {}
+      } catch (e) {
+        console.log('Daily claim DB error:', e.message);
+      }
     }
 
     if (memUser) {
