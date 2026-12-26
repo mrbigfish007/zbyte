@@ -9,6 +9,7 @@ const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || '';
 const REGISTRATION_FEE = 5000;
 const MONTHLY_FEE = 5000;
 const WELCOME_BONUS = 4000;
+const DAILY_CLAIM = 2000;
 const ADMIN_TOKEN = 'admin-token-zbyte-2026-permanent';
 const RAPIDOREACH_APP_ID = 'nPNXIV3kbXL';
 const RAPIDOREACH_APP_KEY = '725e6a89146b09b1cdbbfb42fc3602ba';
@@ -44,7 +45,8 @@ let memData = {
     paid: true,
     completedTasks: [],
     lastTaskReset: new Date().toISOString().split('T')[0],
-    lastFeeDate: new Date().toISOString().split('T')[0]
+    lastFeeDate: new Date().toISOString().split('T')[0],
+    lastClaimDate: ''
   }], 
   withdrawals: [], 
   notifications: [] 
@@ -65,7 +67,7 @@ async function initDb() {
         bio TEXT, profile_picture TEXT, referred_by TEXT,
         paid BOOLEAN DEFAULT false, is_admin BOOLEAN DEFAULT false,
         completed_tasks TEXT DEFAULT '[]', last_task_reset TEXT DEFAULT '',
-        last_fee_date TEXT DEFAULT ''
+        last_fee_date TEXT DEFAULT '', last_claim_date TEXT DEFAULT ''
       );
       CREATE TABLE IF NOT EXISTS withdrawals (
         id TEXT PRIMARY KEY, user_id TEXT, amount INTEGER, bank_name TEXT,
@@ -137,8 +139,8 @@ async function ensureAdmin() {
       if (existing.rows.length === 0) {
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
-        await pool.query('INSERT INTO users (email, name, salt, hash, token, referral_code, phone, is_admin, paid, task_wallet, completed_tasks, last_task_reset, last_fee_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)',
-          [adminEmail, 'MBF', salt, hash, ADMIN_TOKEN, 'ADMIN01', '09010289211', true, true, 3500, '[]', getToday(), getToday()]);
+        await pool.query('INSERT INTO users (email, name, salt, hash, token, referral_code, phone, is_admin, paid, task_wallet, completed_tasks, last_task_reset, last_fee_date, last_claim_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)',
+          [adminEmail, 'MBF', salt, hash, ADMIN_TOKEN, 'ADMIN01', '09010289211', true, true, 3500, '[]', getToday(), getToday(), '']);
       } else {
         await pool.query('UPDATE users SET token = $1, is_admin = true, paid = true WHERE email = $2', [ADMIN_TOKEN, adminEmail]);
       }
@@ -227,8 +229,8 @@ const server = http.createServer(async function(req, res) {
         const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
         if (existing.rows.length === 0) {
           const refCode = 'USER' + Date.now().toString().slice(-6);
-          await pool.query('INSERT INTO users (email, name, salt, hash, referral_code, paid, last_task_reset, last_fee_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-            [email, 'User', salt, hash, refCode, true, getToday(), getToday()]);
+          await pool.query('INSERT INTO users (email, name, salt, hash, referral_code, paid, last_task_reset, last_fee_date, last_claim_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+            [email, 'User', salt, hash, refCode, true, getToday(), getToday(), '']);
         } else {
           await pool.query('UPDATE users SET paid = true, salt = $1, hash = $2 WHERE email = $3', [salt, hash, email]);
         }
@@ -241,7 +243,7 @@ const server = http.createServer(async function(req, res) {
         email: email, name: 'User', salt: salt, hash: hash, token: null,
         taskWallet: 0, referralWallet: 0, referralCode: 'USER' + Date.now().toString().slice(-6),
         bio: '', profilePicture: '', paid: true, completedTasks: [],
-        lastTaskReset: getToday(), lastFeeDate: getToday()
+        lastTaskReset: getToday(), lastFeeDate: getToday(), lastClaimDate: ''
       });
     } else {
       memUser.paid = true;
@@ -437,8 +439,8 @@ const server = http.createServer(async function(req, res) {
             if (existing.rows.length > 0) return send(res, 400, { error: 'Email already registered' });
 
             await pool.query(
-              'INSERT INTO users (email, name, phone, salt, hash, referral_code, referred_by, paid, task_wallet, last_task_reset, last_fee_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
-              [email, name, phone || '', salt, hash, refCode, referral || '', false, WELCOME_BONUS, getToday(), getToday()]
+              'INSERT INTO users (email, name, phone, salt, hash, referral_code, referred_by, paid, task_wallet, last_task_reset, last_fee_date, last_claim_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+              [email, name, phone || '', salt, hash, refCode, referral || '', false, WELCOME_BONUS, getToday(), getToday(), '']
             );
 
             if (referral) {
@@ -469,7 +471,8 @@ const server = http.createServer(async function(req, res) {
             paid: false,
             completedTasks: [],
             lastTaskReset: getToday(),
-            lastFeeDate: getToday()
+            lastFeeDate: getToday(),
+            lastClaimDate: ''
           });
         }
 
@@ -486,6 +489,46 @@ const server = http.createServer(async function(req, res) {
         });
       } catch (e) { send(res, 500, { error: 'Server error' }); }
     });
+    return;
+  }
+
+  if (pathname === '/api/daily-claim' && req.method === 'POST') {
+    const user = await getAuthUser(req);
+    if (!user) return send(res, 401, { error: 'Unauthorized' });
+
+    const today = getToday();
+    let alreadyClaimed = false;
+
+    if (dbReady && pool) {
+      try {
+        const result = await pool.query('SELECT last_claim_date FROM users WHERE email = $1', [user.email]);
+        if (result.rows.length > 0 && result.rows[0].last_claim_date === today) {
+          alreadyClaimed = true;
+        }
+      } catch (e) {}
+    }
+
+    var memUser = memData.users.find(function(u) { return u.email === user.email; });
+    if (memUser && memUser.lastClaimDate === today) {
+      alreadyClaimed = true;
+    }
+
+    if (alreadyClaimed) {
+      return send(res, 400, { error: 'You already claimed today' });
+    }
+
+    if (dbReady && pool) {
+      try {
+        await pool.query('UPDATE users SET task_wallet = COALESCE(task_wallet, 0) + $1, last_claim_date = $2 WHERE email = $3', [DAILY_CLAIM, today, user.email]);
+      } catch (e) {}
+    }
+
+    if (memUser) {
+      memUser.taskWallet = (memUser.taskWallet || 0) + DAILY_CLAIM;
+      memUser.lastClaimDate = today;
+    }
+
+    send(res, 200, { success: true, amount: DAILY_CLAIM });
     return;
   }
 
@@ -516,7 +559,8 @@ const server = http.createServer(async function(req, res) {
         isAdmin: !!(freshUser.is_admin || freshUser.isAdmin),
         completedTasks: completed,
         paid: !!(freshUser.paid),
-        tasksDone: completed.length
+        tasksDone: completed.length,
+        lastClaimDate: freshUser.last_claim_date || freshUser.lastClaimDate || ''
       });
     } catch (e) { send(res, 500, { error: 'Server error' }); }
     return;
@@ -626,7 +670,7 @@ const server = http.createServer(async function(req, res) {
     try {
       let users = [];
       if (dbReady && pool) {
-        const result = await pool.query('SELECT * FROM users ORDER BY email');
+        const result = await pool.query('SELECT email, name, phone, task_wallet, referral_wallet, paid, is_admin, referral_code, completed_tasks FROM users');
         users = result.rows.map(function(u) {
           var completed = [];
           try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
