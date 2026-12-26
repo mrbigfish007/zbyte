@@ -8,6 +8,7 @@ const PORT = process.env.PORT || 3000;
 const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || '';
 const REGISTRATION_FEE = 5000;
 const MONTHLY_FEE = 5000;
+const WELCOME_BONUS = 4000;
 const ADMIN_TOKEN = 'admin-token-zbyte-2026-permanent';
 const RAPIDOREACH_APP_ID = 'nPNXIV3kbXL';
 const RAPIDOREACH_APP_KEY = '725e6a89146b09b1cdbbfb42fc3602ba';
@@ -434,16 +435,49 @@ const server = http.createServer(async function(req, res) {
           try {
             const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
             if (existing.rows.length > 0) return send(res, 400, { error: 'Email already registered' });
-            await pool.query('INSERT INTO users (email, name, phone, salt, hash, referral_code, referred_by, paid, last_task_reset, last_fee_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-              [email, name, phone || '', salt, hash, refCode, referral || '', false, getToday(), getToday()]);
+
+            await pool.query(
+              'INSERT INTO users (email, name, phone, salt, hash, referral_code, referred_by, paid, task_wallet, last_task_reset, last_fee_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+              [email, name, phone || '', salt, hash, refCode, referral || '', false, WELCOME_BONUS, getToday(), getToday()]
+            );
+
             if (referral) {
-              await pool.query('UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2', [getReferralReward(), referral]);
+              await pool.query(
+                'UPDATE users SET referral_wallet = COALESCE(referral_wallet, 0) + $1 WHERE referral_code = $2',
+                [getReferralReward(), referral]
+              );
             }
-          } catch (e) {}
+          } catch (e) {
+            console.log('Register error:', e.message);
+          }
         }
 
         if (!memData.users.find(function(u) { return u.email === email; })) {
-          memData.users.push({ email: email, name: name, phone: phone || '', salt: salt, hash: hash, token: null, taskWallet: 0, referralWallet: 0, referralCode: refCode, bio: '', profilePicture: '', referredBy: referral || '', paid: false, completedTasks: [], lastTaskReset: getToday(), lastFeeDate: getToday() });
+          memData.users.push({
+            email: email,
+            name: name,
+            phone: phone || '',
+            salt: salt,
+            hash: hash,
+            token: null,
+            taskWallet: WELCOME_BONUS,
+            referralWallet: 0,
+            referralCode: refCode,
+            bio: '',
+            profilePicture: '',
+            referredBy: referral || '',
+            paid: false,
+            completedTasks: [],
+            lastTaskReset: getToday(),
+            lastFeeDate: getToday()
+          });
+        }
+
+        if (referral) {
+          var referrer = memData.users.find(function(u) { return u.referralCode === referral; });
+          if (referrer) {
+            referrer.referralWallet = (referrer.referralWallet || 0) + getReferralReward();
+          }
         }
 
         paystackInitialize(email, REGISTRATION_FEE, function(err, result) {
