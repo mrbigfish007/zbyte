@@ -626,39 +626,42 @@ const server = http.createServer(async function(req, res) {
     try {
       let users = [];
       if (dbReady && pool) {
-        const result = await pool.query('SELECT * FROM users');
+        const result = await pool.query('SELECT * FROM users ORDER BY email');
         users = result.rows.map(function(u) {
           var completed = [];
           try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
           return {
-            name: u.name,
+            name: u.name || 'User',
             email: u.email,
             phone: u.phone || '',
-            membership: u.membership || '',
             taskWallet: parseInt(u.task_wallet) || 0,
             referralWallet: parseInt(u.referral_wallet) || 0,
             tasksDone: completed.length,
             paid: !!u.paid,
-            isAdmin: !!u.is_admin
+            isAdmin: !!u.is_admin,
+            referralCode: u.referral_code || ''
           };
         });
       } else {
         users = memData.users.map(function(u) {
           return {
-            name: u.name,
+            name: u.name || 'User',
             email: u.email,
             phone: u.phone || '',
-            membership: u.membership || '',
             taskWallet: u.taskWallet || 0,
             referralWallet: u.referralWallet || 0,
             tasksDone: (u.completedTasks || []).length,
             paid: !!u.paid,
-            isAdmin: !!u.isAdmin
+            isAdmin: !!u.isAdmin,
+            referralCode: u.referralCode || ''
           };
         });
       }
       send(res, 200, users);
-    } catch (e) { send(res, 500, { error: 'Server error' }); }
+    } catch (e) { 
+      console.log('Admin users error:', e.message);
+      send(res, 500, { error: 'Server error' }); 
+    }
     return;
   }
 
