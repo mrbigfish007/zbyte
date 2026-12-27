@@ -111,11 +111,11 @@ async function getAuthUser(req) {
   if (token === ADMIN_TOKEN) {
     if (dbReady && pool) {
       try {
-        const result = await pool.query('SELECT * FROM users WHERE is_admin = true LIMIT 1');
+        const result = await pool.query('SELECT * FROM users WHERE email = $1', ['admin@zbyte.com.ng']);
         if (result.rows.length > 0) return result.rows[0];
       } catch (e) {}
     }
-    return memData.users.find(function(u) { return u.isAdmin; });
+    return memData.users.find(function(u) { return u.email === 'admin@zbyte.com.ng'; });
   }
   
   if (dbReady && pool) {
@@ -141,6 +141,8 @@ async function ensureAdmin() {
         const hash = crypto.pbkdf2Sync('admin', salt, 100000, 64, 'sha512').toString('hex');
         await pool.query('INSERT INTO users (email, name, salt, hash, token, referral_code, phone, is_admin, paid, task_wallet, completed_tasks, last_task_reset, last_fee_date, last_claim_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)',
           [adminEmail, 'MBF', salt, hash, ADMIN_TOKEN, 'ADMIN01', '09010289211', true, true, 0, '[]', getToday(), getToday(), '']);
+      } else {
+        await pool.query('UPDATE users SET token = $1, is_admin = true, paid = true WHERE email = $2', [ADMIN_TOKEN, adminEmail]);
       }
     } catch (e) {}
   }
@@ -206,39 +208,20 @@ const server = http.createServer(async function(req, res) {
     }
   }
 
-  if (pathname === '/api/admin/make-admin' && req.method === 'GET') {
-    const email = (url.searchParams.get('email') || '').toLowerCase();
-    if (!email) return send(res, 400, { error: 'Email required' });
-
-    if (dbReady && pool) {
-      try {
-        await pool.query('UPDATE users SET is_admin = true, paid = true WHERE email = $1', [email]);
-      } catch (e) {}
-    }
-
-    var memUser = memData.users.find(function(u) { return u.email === email; });
-    if (memUser) {
-      memUser.isAdmin = true;
-      memUser.paid = true;
-    }
-
-    send(res, 200, { success: true, message: email + ' is now admin' });
-    return;
-  }
-
   if (pathname === '/api/reset-claim' && req.method === 'GET') {
-    const email = (url.searchParams.get('email') || '').toLowerCase();
-    if (!email) return send(res, 400, { error: 'Email required' });
+    const email = (url.searchParams.get('email') || 'admin@zbyte.com.ng').toLowerCase();
 
     if (dbReady && pool) {
       try {
-        await pool.query('UPDATE users SET last_claim_date = $1 WHERE email = $2', ['', email]);
+        await pool.query('UPDATE users SET last_claim_date = $1, task_wallet = 0, completed_tasks = $2 WHERE email = $3', ['', '[]', email]);
       } catch (e) {}
     }
 
     var memUser = memData.users.find(function(u) { return u.email === email; });
     if (memUser) {
       memUser.lastClaimDate = '';
+      memUser.taskWallet = 0;
+      memUser.completedTasks = [];
     }
 
     send(res, 200, { success: true, message: 'Claim reset for ' + email });
