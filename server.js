@@ -709,7 +709,7 @@ const server = http.createServer(async function(req, res) {
     try {
       let users = [];
       if (dbReady && pool) {
-        const result = await pool.query('SELECT * FROM users');
+        const result = await pool.query('SELECT email, name, phone, task_wallet, referral_wallet, paid, is_admin, referral_code, completed_tasks FROM users');
         users = result.rows.map(function(u) {
           var completed = [];
           try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
@@ -725,7 +725,8 @@ const server = http.createServer(async function(req, res) {
             referralCode: u.referral_code || ''
           };
         });
-      } else {
+      }
+      if (users.length === 0) {
         users = memData.users.map(function(u) {
           return {
             name: u.name || 'User',
