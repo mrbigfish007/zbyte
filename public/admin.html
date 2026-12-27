@@ -1,190 +1,122 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ZBYTE Admin</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel – ZBYTE</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: #050510; color: white; padding: 20px; }
-    .container { max-width: 1000px; margin: 0 auto; }
-    h1 { margin-bottom: 20px; }
-    .card { background: rgba(15,15,35,0.85); border: 1px solid rgba(124,58,237,0.25); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-    button { background: linear-gradient(135deg,#7c3aed,#4f46e5); color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; margin-right: 8px; margin-bottom: 8px; }
-    button.danger { background: #ef4444; }
-    button.success { background: #22c55e; }
-    button.small { padding: 6px 10px; font-size: 0.8rem; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid rgba(124,58,237,0.2); font-size: 0.85rem; }
-    input, textarea, select { width: 100%; background: rgba(30,30,60,0.6); border: 1px solid rgba(124,58,237,0.3); border-radius: 8px; padding: 10px; color: white; margin-bottom: 10px; }
-    .msg { padding: 10px; border-radius: 8px; margin-bottom: 10px; }
-    .msg.success { background: rgba(34,197,94,0.2); color: #4ade80; }
-    .msg.error { background: rgba(239,68,68,0.2); color: #f87171; }
+    body { font-family: system-ui, sans-serif; background: #0a0a1a; color: #fff; padding: 20px; }
+    .card { background: #1a1a2e; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    h2 { margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #333; }
+    th { color: #94a3b8; }
+    button { background: #7c3aed; color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; margin-right: 8px; }
+    .btn-green { background: #22c55e; }
+    .btn-red { background: #ef4444; }
+    input, textarea, select { width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 10px; color: white; margin-bottom: 10px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>ZBYTE Admin Panel</h1>
+  <h1 style="margin-bottom:20px;">Admin Panel</h1>
 
-    <div class="card">
-      <h3 style="margin-bottom:12px;">Send Message to Users</h3>
-      <select id="msgTarget">
-        <option value="all">All Users</option>
-      </select>
-      <input type="text" id="msgTitle" placeholder="Message Title" />
-      <textarea id="msgBody" rows="3" placeholder="Message content..."></textarea>
-      <button onclick="sendMessage()">Send Message</button>
-      <div id="msgResult"></div>
-    </div>
+  <div class="card">
+    <h2>Send Message</h2>
+    <input type="text" id="msgTitle" placeholder="Title" />
+    <textarea id="msgBody" placeholder="Message" rows="3"></textarea>
+    <button onclick="sendMessage()">Send Message</button>
+  </div>
 
-    <div class="card">
-      <h3 style="margin-bottom:12px;">Actions</h3>
-      <button class="success" onclick="autoApprove()">Auto Approve Withdrawals</button>
-      <button onclick="deductFee()">Deduct ₦5,000 Monthly Fee</button>
-      <button class="danger" onclick="logout()">Logout</button>
-      <div id="actionResult"></div>
-    </div>
+  <div class="card">
+    <h2>Actions</h2>
+    <button class="btn-green" onclick="autoApprove()">Auto Approve Withdrawals</button>
+    <button onclick="deductFee()">Deduct ₦5,000 Monthly Fee</button>
+    <button class="btn-red" onclick="logout()">Logout</button>
+  </div>
 
-    <div class="card">
-      <h3 style="margin-bottom:12px;">Users</h3>
-      <div id="usersList">Loading...</div>
-    </div>
+  <div class="card">
+    <h2>Users</h2>
+    <div id="usersTable">Loading...</div>
+  </div>
 
-    <div class="card">
-      <h3 style="margin-bottom:12px;">Withdrawals</h3>
-      <div id="withdrawalsList">Loading...</div>
-    </div>
+  <div class="card">
+    <h2>Withdrawals</h2>
+    <div id="withdrawalsTable">Loading...</div>
   </div>
 
   <script>
-    const token = localStorage.getItem('token') || localStorage.getItem('zbyte_token');
+    var token = localStorage.getItem('zbyte_token') || localStorage.getItem('token');
     if (!token) window.location.href = '/login.html';
 
-    function showMsg(el, text, type) {
-      document.getElementById(el).innerHTML = '<div class="msg ' + type + '">' + text + '</div>';
-    }
-
-    async function loadUsers() {
-      try {
-        const res = await fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } });
-        const users = await res.json();
-        const select = document.getElementById('msgTarget');
-        select.innerHTML = '<option value="all">All Users</option>';
-        let html = '<table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Plan</th><th>Task Wallet</th><th>Referral</th><th>Tasks</th><th>Paid</th><th>Action</th></tr>';
-        users.forEach(u => {
-          html += '<tr>';
-          html += '<td>' + (u.name || '-') + '</td>';
-          html += '<td>' + u.email + '</td>';
-          html += '<td>' + (u.phone || '-') + '</td>';
-          html += '<td>' + (u.membership || '-') + '</td>';
-          html += '<td>₦' + (u.taskWallet || 0).toLocaleString() + '</td>';
-          html += '<td>₦' + (u.referralWallet || 0).toLocaleString() + '</td>';
-          html += '<td>' + (u.tasksDone || 0) + '</td>';
-          html += '<td>' + (u.paid ? 'Yes' : 'No') + '</td>';
-          html += '<td>';
-          if (!u.paid && !u.isAdmin) {
-            html += '<button class="danger small" onclick="deleteUser(\'' + u.email + '\')">Delete</button>';
+    function loadUsers() {
+      fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(users) {
+          if (!users || users.length === 0) {
+            document.getElementById('usersTable').innerHTML = '<p>No users found</p>';
+            return;
           }
-          html += '</td>';
-          html += '</tr>';
-          select.innerHTML += '<option value="' + u.email + '">' + u.name + ' (' + u.email + ')</option>';
+          var html = '<table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Task</th><th>Referral</th><th>Paid</th></tr>';
+          users.forEach(function(u) {
+            html += '<tr><td>' + (u.name || '-') + '</td><td>' + u.email + '</td><td>' + (u.phone || '-') + '</td><td>₦' + (u.taskWallet || 0) + '</td><td>₦' + (u.referralWallet || 0) + '</td><td>' + (u.paid ? 'Yes' : 'No') + '</td></tr>';
+          });
+          html += '</table>';
+          document.getElementById('usersTable').innerHTML = html;
+        })
+        .catch(function() {
+          document.getElementById('usersTable').innerHTML = '<p>Could not load users</p>';
         });
-        html += '</table>';
-        document.getElementById('usersList').innerHTML = html;
-      } catch (e) {
-        document.getElementById('usersList').innerHTML = 'Error loading users';
-      }
     }
 
-    async function deleteUser(email) {
-      if (!confirm('Delete this unpaid user?')) return;
-      try {
-        const res = await fetch('/api/admin/delete-user', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ email: email })
+    function loadWithdrawals() {
+      fetch('/api/admin/withdrawals', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(list) {
+          if (!list || list.length === 0) {
+            document.getElementById('withdrawalsTable').innerHTML = '<p>No withdrawals</p>';
+            return;
+          }
+          var html = '<table><tr><th>User</th><th>Amount</th><th>Bank</th><th>Status</th></tr>';
+          list.forEach(function(w) {
+            html += '<tr><td>' + (w.user_id || w.userId || '-') + '</td><td>₦' + w.amount + '</td><td>' + (w.bank_name || w.bankName || '-') + '</td><td>' + w.status + '</td></tr>';
+          });
+          html += '</table>';
+          document.getElementById('withdrawalsTable').innerHTML = html;
+        })
+        .catch(function() {
+          document.getElementById('withdrawalsTable').innerHTML = '<p>No withdrawals</p>';
         });
-        if (res.ok) {
-          showMsg('actionResult', 'User deleted', 'success');
-          loadUsers();
-        } else {
-          showMsg('actionResult', 'Failed to delete', 'error');
-        }
-      } catch (e) {
-        showMsg('actionResult', 'Error', 'error');
-      }
     }
 
-    async function loadWithdrawals() {
-      try {
-        const res = await fetch('/api/admin/withdrawals', { headers: { 'Authorization': 'Bearer ' + token } });
-        const withdrawals = await res.json();
-        if (!withdrawals || withdrawals.length === 0) {
-          document.getElementById('withdrawalsList').innerHTML = 'No withdrawals';
-          return;
-        }
-        let html = '<table><tr><th>User</th><th>Amount</th><th>Bank</th><th>Account</th><th>Name</th><th>Status</th></tr>';
-        withdrawals.forEach(w => {
-          html += '<tr><td>' + (w.userId || w.user_id || '-') + '</td><td>₦' + (w.amount || 0).toLocaleString() + '</td><td>' + (w.bankName || w.bank_name || '-') + '</td><td>' + (w.accountNumber || w.account_number || '-') + '</td><td>' + (w.accountName || w.account_name || '-') + '</td><td>' + (w.status || '-') + '</td></tr>';
-        });
-        html += '</table>';
-        document.getElementById('withdrawalsList').innerHTML = html;
-      } catch (e) {
-        document.getElementById('withdrawalsList').innerHTML = 'Error loading withdrawals';
-      }
+    function sendMessage() {
+      var title = document.getElementById('msgTitle').value;
+      var body = document.getElementById('msgBody').value;
+      if (!title || !body) return alert('Fill title and message');
+      fetch('/api/admin/send-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ title: title, body: body, target: 'all' })
+      }).then(function(r) { return r.json(); }).then(function(res) {
+        alert(res.success ? 'Message sent' : 'Failed');
+      });
     }
 
-    async function sendMessage() {
-      const target = document.getElementById('msgTarget').value;
-      const title = document.getElementById('msgTitle').value;
-      const body = document.getElementById('msgBody').value;
-      if (!title || !body) {
-        showMsg('msgResult', 'Please fill title and message', 'error');
-        return;
-      }
-      try {
-        const res = await fetch('/api/admin/send-message', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ target, title, body })
-        });
-        const result = await res.json();
-        if (res.ok) {
-          showMsg('msgResult', 'Message sent to ' + (result.count || 0) + ' user(s)', 'success');
-          document.getElementById('msgTitle').value = '';
-          document.getElementById('msgBody').value = '';
-        } else {
-          showMsg('msgResult', result.error || 'Failed', 'error');
-        }
-      } catch (e) {
-        showMsg('msgResult', 'Error sending message', 'error');
-      }
+    function autoApprove() {
+      fetch('/api/admin/auto-approve', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(res) { alert('Approved: ' + (res.count || 0)); loadWithdrawals(); });
     }
 
-    async function autoApprove() {
-      try {
-        const res = await fetch('/api/admin/auto-approve', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
-        const result = await res.json();
-        showMsg('actionResult', 'Approved ' + (result.count || 0) + ' withdrawals', 'success');
-        loadWithdrawals();
-      } catch (e) {
-        showMsg('actionResult', 'Error', 'error');
-      }
-    }
-
-    async function deductFee() {
-      try {
-        const res = await fetch('/api/admin/deduct-fee', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
-        const result = await res.json();
-        showMsg('actionResult', 'Deducted from ' + (result.count || 0) + ' users', 'success');
-        loadUsers();
-      } catch (e) {
-        showMsg('actionResult', 'Error', 'error');
-      }
+    function deductFee() {
+      fetch('/api/admin/deduct-fee', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(res) { alert('Deducted from ' + (res.count || 0) + ' users'); loadUsers(); });
     }
 
     function logout() {
-      localStorage.clear();
+      localStorage.removeItem('zbyte_token');
+      localStorage.removeItem('token');
       window.location.href = '/login.html';
     }
 
