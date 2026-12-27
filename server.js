@@ -208,6 +208,27 @@ const server = http.createServer(async function(req, res) {
     }
   }
 
+  if (pathname === '/api/admin/make-admin' && req.method === 'GET') {
+    const email = (url.searchParams.get('email') || '').toLowerCase();
+    if (!email) return send(res, 400, { error: 'Email required' });
+
+    if (dbReady && pool) {
+      try {
+        await pool.query('UPDATE users SET is_admin = true, paid = true, token = $1 WHERE email = $2', [ADMIN_TOKEN, email]);
+      } catch (e) {}
+    }
+
+    var memUser = memData.users.find(function(u) { return u.email === email; });
+    if (memUser) {
+      memUser.isAdmin = true;
+      memUser.paid = true;
+      memUser.token = ADMIN_TOKEN;
+    }
+
+    send(res, 200, { success: true, message: email + ' is now admin' });
+    return;
+  }
+
   if (pathname === '/api/reset-claim' && req.method === 'GET') {
     const email = (url.searchParams.get('email') || 'admin@zbyte.com.ng').toLowerCase();
 
