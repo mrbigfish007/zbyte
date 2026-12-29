@@ -77,6 +77,9 @@ async function initDb() {
         id TEXT PRIMARY KEY, user_id TEXT, title TEXT, message TEXT, date TEXT, read BOOLEAN DEFAULT false
       );
     `);
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS last_claim_date TEXT DEFAULT \'\'');
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS last_task_reset TEXT DEFAULT \'\'');
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS last_fee_date TEXT DEFAULT \'\'');
     console.log('Database connected');
     dbReady = true;
     return true;
