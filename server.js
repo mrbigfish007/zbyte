@@ -470,6 +470,7 @@ const server = http.createServer(async function(req, res) {
         const hash = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
         const refCode = 'USER' + Date.now().toString().slice(-6);
 
+        let saved = false;
         if (dbReady && pool) {
           try {
             const existing = await pool.query('SELECT email FROM users WHERE email = $1', [email]);
@@ -479,6 +480,7 @@ const server = http.createServer(async function(req, res) {
               'INSERT INTO users (email, name, phone, salt, hash, referral_code, referred_by, paid, task_wallet, last_task_reset, last_fee_date, last_claim_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)',
               [email, name, phone || '', salt, hash, refCode, referral || '', false, WELCOME_BONUS, getToday(), getToday(), '']
             );
+            saved = true;
 
             if (referral) {
               await pool.query(
@@ -487,36 +489,18 @@ const server = http.createServer(async function(req, res) {
               );
             }
           } catch (e) {
-            console.log('Register error:', e.message);
+            console.log('Register DB error:', e.message);
           }
         }
 
-        if (!memData.users.find(function(u) { return u.email === email; })) {
-          memData.users.push({
-            email: email,
-            name: name,
-            phone: phone || '',
-            salt: salt,
-            hash: hash,
-            token: null,
-            taskWallet: WELCOME_BONUS,
-            referralWallet: 0,
-            referralCode: refCode,
-            bio: '',
-            profilePicture: '',
-            referredBy: referral || '',
-            paid: false,
-            completedTasks: [],
-            lastTaskReset: getToday(),
-            lastFeeDate: getToday(),
-            lastClaimDate: ''
-          });
-        }
-
-        if (referral) {
-          var referrer = memData.users.find(function(u) { return u.referralCode === referral; });
-          if (referrer) {
-            referrer.referralWallet = (referrer.referralWallet || 0) + getReferralReward();
+        if (!saved) {
+          if (!memData.users.find(function(u) { return u.email === email; })) {
+            memData.users.push({
+              email: email, name: name, phone: phone || '', salt: salt, hash: hash,
+              token: null, taskWallet: WELCOME_BONUS, referralWallet: 0, referralCode: refCode,
+              bio: '', profilePicture: '', referredBy: referral || '', paid: false,
+              completedTasks: [], lastTaskReset: getToday(), lastFeeDate: getToday(), lastClaimDate: ''
+            });
           }
         }
 
