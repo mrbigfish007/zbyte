@@ -707,10 +707,10 @@ const server = http.createServer(async function(req, res) {
 
   if (pathname === '/api/admin/users' && req.method === 'GET') {
     try {
-      let users = [];
       if (dbReady && pool) {
-        const result = await pool.query('SELECT email, name, phone, task_wallet, referral_wallet, paid, is_admin, referral_code, completed_tasks FROM users');
-        users = result.rows.map(function(u) {
+        const result = await pool.query('SELECT * FROM users');
+        console.log('Users found:', result.rows.length);
+        const users = result.rows.map(function(u) {
           var completed = [];
           try { completed = JSON.parse(u.completed_tasks || '[]'); } catch (e) { completed = []; }
           return {
@@ -725,23 +725,21 @@ const server = http.createServer(async function(req, res) {
             referralCode: u.referral_code || ''
           };
         });
+        return send(res, 200, users);
       }
-      if (users.length === 0) {
-        users = memData.users.map(function(u) {
-          return {
-            name: u.name || 'User',
-            email: u.email,
-            phone: u.phone || '',
-            taskWallet: u.taskWallet || 0,
-            referralWallet: u.referralWallet || 0,
-            tasksDone: (u.completedTasks || []).length,
-            paid: !!u.paid,
-            isAdmin: !!u.isAdmin,
-            referralCode: u.referralCode || ''
-          };
-        });
-      }
-      send(res, 200, users);
+      send(res, 200, memData.users.map(function(u) {
+        return {
+          name: u.name || 'User',
+          email: u.email,
+          phone: u.phone || '',
+          taskWallet: u.taskWallet || 0,
+          referralWallet: u.referralWallet || 0,
+          tasksDone: (u.completedTasks || []).length,
+          paid: !!u.paid,
+          isAdmin: !!u.isAdmin,
+          referralCode: u.referralCode || ''
+        };
+      }));
     } catch (e) {
       console.log('Admin users error:', e.message);
       send(res, 500, { error: 'Server error' });
