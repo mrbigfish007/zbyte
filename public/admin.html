@@ -57,9 +57,23 @@
             document.getElementById('usersTable').innerHTML = '<p>No users found</p>';
             return;
           }
-          var html = '<table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Task</th><th>Referral</th><th>Paid</th></tr>';
+          var html = '<table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Task</th><th>Referral</th><th>Paid</th><th>Action</th></tr>';
           users.forEach(function(u) {
-            html += '<tr><td>' + (u.name || '-') + '</td><td>' + u.email + '</td><td>' + (u.phone || '-') + '</td><td>₦' + (u.taskWallet || 0) + '</td><td>₦' + (u.referralWallet || 0) + '</td><td>' + (u.paid ? 'Yes' : 'No') + '</td></tr>';
+            html += '<tr>';
+            html += '<td>' + (u.name || '-') + '</td>';
+            html += '<td>' + u.email + '</td>';
+            html += '<td>' + (u.phone || '-') + '</td>';
+            html += '<td>₦' + (u.taskWallet || 0) + '</td>';
+            html += '<td>₦' + (u.referralWallet || 0) + '</td>';
+            html += '<td>' + (u.paid ? 'Yes' : 'No') + '</td>';
+            html += '<td>';
+            if (!u.paid) {
+              html += '<button class="btn-red" style="padding:6px 10px; font-size:0.75rem;" onclick="deleteUser(\'' + u.email + '\')">Delete</button>';
+            } else {
+              html += '-';
+            }
+            html += '</td>';
+            html += '</tr>';
           });
           html += '</table>';
           document.getElementById('usersTable').innerHTML = html;
@@ -67,6 +81,22 @@
         .catch(function() {
           document.getElementById('usersTable').innerHTML = '<p>Could not load users</p>';
         });
+    }
+
+    function deleteUser(email) {
+      if (!confirm('Delete unpaid account: ' + email + '?')) return;
+      fetch('/api/admin/delete-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ email: email })
+      }).then(function(r) { return r.json(); }).then(function(res) {
+        if (res.success) {
+          alert('Deleted');
+          loadUsers();
+        } else {
+          alert('Failed');
+        }
+      }).catch(function() { alert('Error'); });
     }
 
     function loadWithdrawals() {
