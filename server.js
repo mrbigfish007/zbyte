@@ -680,8 +680,9 @@ const server = http.createServer(async function(req, res) {
         notifications = result.rows;
       } catch (e) {}
     }
+    
     if (notifications.length === 0) {
-      notifications = memData.notifications.filter(n => n.user_id === user.email);
+      notifications = memData.notifications.filter(function(n) { return n.user_id === user.email; });
     }
     
     if (notifications.length === 0) {
@@ -826,24 +827,9 @@ const server = http.createServer(async function(req, res) {
                 [Date.now().toString(), target, title, message, new Date().toISOString(), false]);
               count = 1;
             }
-          } catch (e) {}
-        }
-        
-        if (count === 0) {
-          const usersToNotify = target === 'all' 
-            ? memData.users.filter(u => u.paid) 
-            : memData.users.filter(u => u.email === target);
-          usersToNotify.forEach(u => {
-            memData.notifications.push({
-              id: Date.now().toString() + Math.random().toString(36).slice(2),
-              user_id: u.email,
-              title: title,
-              message: message,
-              date: new Date().toISOString(),
-              read: false
-            });
-            count++;
-          });
+          } catch (e) {
+            console.log('Send message error:', e.message);
+          }
         }
         
         send(res, 200, { success: true, count: count });
